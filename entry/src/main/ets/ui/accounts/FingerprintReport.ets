@@ -5,7 +5,29 @@ import { webview } from '@kit.ArkWeb';
 import { SHEET_MATERIAL } from '../theme/Immersive';
 import { isFingerprintSelfTestUrl } from '../hub/ControlHubSheet';
 
-const MEDIA_HEIGHT: number = 396;
+const MEDIA_HEADER_HEIGHT: number = 48;
+const CANVAS_BODY_HEIGHT: number = 128;
+const VALUE_BODY_HEIGHT: number = 60;
+const MEDIA_HEIGHT: number = MEDIA_HEADER_HEIGHT * 3 + CANVAS_BODY_HEIGHT + VALUE_BODY_HEIGHT * 2 + CARD_GAP * 2;
+
+interface MediaSlot {
+  id: string;
+  top: number;
+  height: number;
+}
+
+// Only the card bodies belong to ArkWeb. Percentages use the actual surface as their reference.
+function mediaSlots(): Array<MediaSlot> {
+  const slots: Array<MediaSlot> = [];
+  let y: number = 0;
+  for (const id of ['canvas', 'audio', 'rects']) {
+    const body: number = id === 'canvas' ? CANVAS_BODY_HEIGHT : VALUE_BODY_HEIGHT;
+    y += MEDIA_HEADER_HEIGHT;
+    slots.push({ id: id, top: 100 * y / MEDIA_HEIGHT, height: 100 * body / MEDIA_HEIGHT });
+    y += body + CARD_GAP;
+  }
+  return slots;
+}
 
 interface ReportWebOptions {
   controller: webview.WebviewController;
@@ -120,6 +142,7 @@ export struct FingerprintReport {
       }
     });
     this.controller.postMessage('fingerprint-report', [ports[0]], '*');
+    this.reportPort.postMessageEvent(JSON.stringify(mediaSlots()));
   }
 
   aboutToDisappear(): void {
@@ -242,7 +265,7 @@ export struct FingerprintReport {
   }
 
   @Builder
-  private mediaCard(icon: Resource, title: string, api: string, weight: number) {
+  private mediaCard(icon: Resource, title: string, api: string, bodyHeight: number) {
     Column() {
       Row({ space: SPACE_SM }) {
         SymbolGlyph(icon)
@@ -252,18 +275,19 @@ export struct FingerprintReport {
           .fontSize(TITLE_SECTION)
           .fontWeight(WEIGHT_SEMI)
           .fontColor(this.palette().textPrimary)
-        Blank()
+          .maxLines(1)
+          .layoutWeight(1)
         Text(api)
           .fontSize(12)
           .fontColor(this.palette().textSecondary)
+          .maxLines(1)
       }
       .width('100%')
-      .height(44)
+      .height(MEDIA_HEADER_HEIGHT)
       .padding({ left: SPACE_LG, right: SPACE_LG })
     }
     .width('100%')
-    .layoutWeight(weight)
-    .margin({ bottom: CARD_GAP })
+    .height(MEDIA_HEADER_HEIGHT + bodyHeight)
     .backgroundColor(this.palette().panelCard)
     .border({ width: 0.5, color: this.isDark ? '#22FFFFFF' : '#CEFFFFFF' })
     .borderRadius(RADIUS_LG)
@@ -273,17 +297,18 @@ export struct FingerprintReport {
   private mediaSheet() {
     Scroll() {
       Stack() {
-        Column() {
-          this.mediaCard($r('sys.symbol.paintbrush'), '画布', 'Canvas 2D', 5)
-          this.mediaCard($r('sys.symbol.waveform'), '音频', 'AudioContext', 3)
-          this.mediaCard($r('sys.symbol.ruler'), '元素布局', 'ClientRects', 3)
+        Column({ space: CARD_GAP }) {
+          this.mediaCard($r('sys.symbol.paintbrush'), '画布', 'Canvas 2D', CANVAS_BODY_HEIGHT)
+          this.mediaCard($r('sys.symbol.waveform'), '音频', 'AudioContext', VALUE_BODY_HEIGHT)
+          this.mediaCard($r('sys.symbol.ruler'), '元素布局', 'ClientRects', VALUE_BODY_HEIGHT)
         }
         .width('100%')
         .height('100%')
 
         NodeContainer(this.webNode)
           .width('100%')
-          .height('100%')
+          .height(MEDIA_HEIGHT)
+          .clip(true)
           .hitTestBehavior(HitTestMode.None)
       }
       .width('100%')

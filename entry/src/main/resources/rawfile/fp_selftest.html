@@ -72,24 +72,24 @@
   }
   .badge { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 11px; border: 1px solid var(--line); color: var(--muted); }
   /* ArkUI owns the media cards. Only the original output is painted over their content areas. */
-  body.native-media { height: 100vh; padding: 0; background: transparent; overflow: hidden; }
-  .native-media .wrap {
-    display: grid;
-    grid-template-rows: 5fr 3fr 3fr;
-    gap: 10px;
-    height: 100%;
-    max-width: none;
-    padding-bottom: 10px;
+  html.native-media, .native-media body {
+    background: transparent; color-scheme: normal; padding: 0; overflow: hidden;
   }
-  .native-media .wrap > :not(#card-canvas):not(#card-audio):not(#card-rects) { display: none; }
-  .native-media .card {
-    min-width: 0; min-height: 0;
-    display: flex; flex-direction: column; justify-content: flex-end;
-    background: transparent; border: 0; margin: 0; padding: 0 16px 12px;
+  .native-media .wrap {
+    position: fixed; inset: 0; max-width: none; margin: 0;
+  }
+  .native-media .wrap > * { display: none; }
+  .native-media .card.media-slot {
+    position: absolute; left: 0; right: 0; overflow: hidden;
+    display: flex; flex-direction: column; justify-content: center; gap: 8px;
+    background: transparent; border: 0; margin: 0; padding: 0 16px 10px;
   }
   .native-media .card h2, .native-media .row { display: none; }
-  .native-media canvas { align-self: center; margin: 0; background: white; }
-  .native-media pre { line-height: 20px; margin-top: 8px; }
+  .native-media canvas { align-self: center; margin: 0; background: white; object-fit: contain; min-height: 0; }
+  .native-media pre {
+    flex-shrink: 0; margin: 0; padding: 6px 10px; line-height: 20px;
+    white-space: pre-wrap; overflow-wrap: anywhere; text-align: center;
+  }
 </style>
 </head>
 <body>
@@ -821,7 +821,15 @@ window.addEventListener("message", function (event) {
       observer.observe(field, { childList: true, attributeFilter: ["class"] });
     });
   });
-  document.body.classList.add("native-media");
+  document.documentElement.classList.add("native-media");
+  port.onmessage = function (message) {
+    for (const slot of JSON.parse(message.data)) {
+      const card = document.getElementById("card-" + slot.id);
+      card.style.top = slot.top + "%";
+      card.style.height = slot.height + "%";
+      card.classList.add("media-slot");
+    }
+  };
   publish();
 });
 </script>
