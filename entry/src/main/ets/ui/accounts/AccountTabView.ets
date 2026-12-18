@@ -52,7 +52,7 @@ import { CAPSULE_SETTINGS_OPEN_KEY, CapsuleBackupPanel, capsuleSettingsTransitio
 import { AccountCard } from './AccountCard';
 import { CONTROL_MATERIAL } from '../theme/Immersive';
 
-const ACTION_BAR_HEIGHT: number = 52;
+const ACTION_BAR_HEIGHT: number = 56;
 const ACTION_BAR_BOTTOM: number = 32;
 
 /**
@@ -592,22 +592,22 @@ export struct AccountTabView {
   @Builder
   private accountAction(icon: Resource, label: string, ink: string, description: string, action: () => void) {
     Button({ type: ButtonType.Capsule, stateEffect: true }) {
-      Row({ space: 5 }) {
+      Column({ space: 3 }) {
         SymbolGlyph(icon)
-          .fontSize(16)
+          .fontSize(22)
           .fontColor([ink])
         Text(label)
-          .fontSize(BUTTON_COMPACT)
+          .fontSize(11)
           .fontWeight(WEIGHT_MEDIUM)
           .fontColor(ink)
           .maxLines(1)
           .textOverflow({ overflow: TextOverflow.Ellipsis })
       }
-      .alignItems(VerticalAlign.Center)
+      .alignItems(HorizontalAlign.Center)
       .justifyContent(FlexAlign.Center)
     }
     .layoutWeight(1)
-    .height(44)
+    .height(ACTION_BAR_HEIGHT - 8)
     .padding(0)
     .backgroundColor(Color.Transparent)
     .clickEffect({ level: ClickEffectLevel.LIGHT, scale: 0.96 })
