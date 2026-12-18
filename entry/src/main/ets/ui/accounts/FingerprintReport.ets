@@ -38,10 +38,11 @@ interface ReportWebOptions {
 
 @Builder
 function reportWeb(options: ReportWebOptions) {
-  Web({ src: '', controller: options.controller, renderMode: RenderMode.SYNC_RENDER })
+  Web({ src: '', controller: options.controller, renderMode: RenderMode.ASYNC_RENDER })
     .width('100%')
     .height(MEDIA_HEIGHT)
     .backgroundColor(Color.Transparent)
+    .zoomAccess(false)
     .javaScriptAccess(true)
     .darkMode(WebDarkMode.Auto)
     .runJavaScriptOnDocumentStart(options.profileScripts)
@@ -59,8 +60,12 @@ function reportWeb(options: ReportWebOptions) {
 class ReportWebNode extends NodeController {
   private root: BuilderNode<[ReportWebOptions]> | null = null;
 
-  prepare(context: UIContext, options: ReportWebOptions): void {
-    this.root = new BuilderNode<[ReportWebOptions]>(context);
+  prepare(context: UIContext, width: number, options: ReportWebOptions): void {
+    // Use the measured content width from the first layout and retain the Web across detents.
+    if (this.root !== null) { return; }
+    this.root = new BuilderNode<[ReportWebOptions]>(context, {
+      selfIdealSize: { width: width, height: MEDIA_HEIGHT }
+    });
     this.root.build(wrapBuilder(reportWeb), options);
   }
 
@@ -123,8 +128,8 @@ export struct FingerprintReport {
   private reportPort?: webview.WebMessagePort;
   private webNode: ReportWebNode = new ReportWebNode();
 
-  aboutToAppear(): void {
-    this.webNode.prepare(this.getUIContext(), {
+  private prepareReport(sheetWidth: number): void {
+    this.webNode.prepare(this.getUIContext(), sheetWidth - 2 * SPACE_LG, {
       controller: this.controller,
       profileScripts: this.profileScripts,
       userAgent: this.userAgent,
@@ -349,6 +354,9 @@ export struct FingerprintReport {
     .contentStartOffset(SPACE_SM)
     .contentEndOffset(SPACE_LG)
     .padding({ left: SPACE_LG, right: SPACE_LG })
+    .onSizeChange((_old: SizeOptions, size: SizeOptions): void => {
+      this.prepareReport(Number(size.width));
+    })
     .scrollBar(BarState.Auto)
     .nestedScroll({
       scrollForward: NestedScrollMode.PARENT_FIRST,
