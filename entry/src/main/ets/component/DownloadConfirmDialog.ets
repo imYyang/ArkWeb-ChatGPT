@@ -5,7 +5,6 @@ import { EmitterCallback, EmitterUtil } from '../utiles/EmitterUtil'
 import {
   getThemePalette,
   ThemePalette,
-  RADIUS_CARD,
   RADIUS_INPUT,
   RADIUS_PILL,
   SPACE_MD,
@@ -17,7 +16,6 @@ import {
  * 卡片宽度：固定 86%，最大 360vp。确认态与下载中态共用同一内容高度
  * （头部 44 + 中段 24 + 按钮 42 + 间距），点“下载”的瞬间卡片不会跳动。
  */
-const DIALOG_CARD_WIDTH: string = '86%';
 const DIALOG_CARD_MAX_WIDTH: number = 360;
 /** 中段固定高度（vp）：进度条与安全提示共用，避免状态切换时布局抖动。 */
 const DIALOG_MIDDLE_HEIGHT: number = 24;
@@ -25,7 +23,7 @@ const DIALOG_MIDDLE_HEIGHT: number = 24;
 /**
  * 下载确认 / 进度弹窗（HarmonyOS 7 沉浸光感版）
  *
- * 视觉：玻璃卡片 + 1px 发丝边框 + 文件徽标 + 药丸按钮，深浅色都跟随
+ * 视觉：系统材质弹窗 + 文件徽标 + 药丸按钮，深浅色都跟随
  * DesignTokens。业务逻辑与事件注销顺序保持原实现不变：
  *
  * [BUG-1] 列表注销永远是"另一个匿名函数" → 监听永远注销不掉，弹窗每开关一次就多留一个
@@ -235,21 +233,11 @@ export struct DownloadConfirmDialog {
         }
         .width('100%')
       }
-      .width(DIALOG_CARD_WIDTH)
+      .width('100%')
       .constraintSize({ maxWidth: DIALOG_CARD_MAX_WIDTH })
       .padding(SPACE_XL)
-      .backgroundColor(this.palette().glassCardBg)
-      .borderRadius(RADIUS_CARD)
-      .border({ width: 1, color: this.palette().glassBorder })
-      .shadow({
-        radius: 24,
-        color: this.sysIsDark ? '#80000000' : '#260F172A',
-        offsetX: 0,
-        offsetY: 10
-      })
     }
     .width('100%')
-    .height('100%')
-    .justifyContent(FlexAlign.Center)
+    .alignItems(HorizontalAlign.Center)
   }
 }

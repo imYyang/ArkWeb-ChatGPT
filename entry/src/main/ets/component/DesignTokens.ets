@@ -19,8 +19,6 @@ export interface ThemePalette {
   canvasBg: string;
   /** Opaque elevated surface (segmented active pill, badges). */
   elevatedBg: string;
-  /** Translucent glass card fill. */
-  glassCardBg: string;
   /** 1px hairline around glass cards. */
   glassBorder: string;
   /** Search / input / neutral chip fill. */
@@ -47,7 +45,6 @@ export interface ThemePalette {
 const DARK_PALETTE: ThemePalette = {
   canvasBg: '#000000',
   elevatedBg: '#111418',
-  glassCardBg: '#D91A1F24',
   glassBorder: '#1FFFFFFF',
   inputBg: '#1C2229',
   textPrimary: '#F4F6F8',
@@ -64,7 +61,6 @@ const DARK_PALETTE: ThemePalette = {
 const LIGHT_PALETTE: ThemePalette = {
   canvasBg: '#F4F6F9',
   elevatedBg: '#FFFFFF',
-  glassCardBg: '#E6FFFFFF',
   glassBorder: '#140F172A',
   inputBg: '#EAEFF5',
   textPrimary: '#0F172A',

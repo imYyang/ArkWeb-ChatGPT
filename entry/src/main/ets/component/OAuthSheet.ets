@@ -130,8 +130,7 @@ export struct OAuthSheet {
     .width('100%')
     .height(44)
     .padding({ left: SPACE_MD, right: SPACE_XS, top: SPACE_XS, bottom: SPACE_XS })
-    .backgroundColor(this.palette().glassCardBg)
-    .border({ width: { bottom: 1 }, color: this.palette().glassBorder })
+    .border({ width: { bottom: 0.5 }, color: this.palette().glassBorder })
   }
 
   build() {

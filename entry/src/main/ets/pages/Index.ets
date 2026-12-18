@@ -29,7 +29,8 @@ import { WebLoadState, WebNavCommand } from '../contracts/WebContracts';
 import { fingerprintSheetTitle } from '../ui/accounts/FingerprintDetailSheet';
 import { setProxyUiDark } from '../ui/proxy/ProxyUiModels';
 import { Palette, getPalette } from '../ui/theme/DesignTokens';
-import { SHEET_MATERIAL } from '../ui/theme/Immersive';
+import { DIALOG_MATERIAL, SHEET_MATERIAL } from '../ui/theme/Immersive';
+import { RADIUS_CARD } from '../component/DesignTokens';
 import { CHAT_INPUT_FOCUS_JS, HOVER_FIX_JS, PULL_REFRESH_JS } from '../component/WebInteractionScripts';
 import { PASSIVE_ROOT_LISTENERS_JS, MEASURED_RENDER_JS, SCROLL_PERF_JS, SIDEBAR_SCROLL_CSS, HAS_INVALIDATION_GUARD_JS } from '../component/WebPerformanceScripts';
 import { SVG_EVENODD_FIX_JS } from '../component/WebRenderingFixes';
@@ -569,8 +570,10 @@ struct WebComponent {
   webDownloadFile: IAbstractDownloadHandler | undefined = undefined;
   downloadWebLoading: CustomDialogController = new CustomDialogController({
     builder: DownloadConfirmDialog(),
-    customStyle: true,
-    alignment: DialogAlignment.Bottom,
+    systemMaterial: DIALOG_MATERIAL,
+    alignment: DialogAlignment.Center,
+    width: '86%',
+    cornerRadius: RADIUS_CARD,
     autoCancel: false,
     isModal: false,
     openAnimation: {
@@ -1916,16 +1919,7 @@ struct WebComponent {
         })
     }
     .width(100)
-    // 与 Muse 外壳一致的卡片底 + 细边框，替掉原来的纯黑方块。
-    .backgroundColor(this.palette().bgCard)
-    .border({ width: 1, color: this.palette().border })
     .borderRadius(8)
-    .shadow({
-      radius: 10,
-      color: '#33000000',
-      offsetX: 0,
-      offsetY: 2
-    })
   }
 
   // 链接菜单构建器（复制链接 + 系统浏览器打开）
@@ -3328,6 +3322,7 @@ struct WebComponent {
       .bindPopup(this.showMenu,
         {
           builder: this.MenuBuilder(),
+          systemMaterial: DIALOG_MATERIAL,
           enableArrow: false,
           placement: Placement.RightBottom,
           offset: { x: this.menuOffsetX, y: this.menuOffsetY },
@@ -3356,7 +3351,8 @@ struct WebComponent {
         detents: [SheetSize.MEDIUM, SheetSize.LARGE],
         dragBar: true,
         showClose: true,
-        backgroundColor: this.sysIsDark ? '#171717' : '#FFFFFF',
+        systemMaterial: SHEET_MATERIAL,
+        backgroundColor: SHEET_MATERIAL ? undefined : (this.sysIsDark ? '#171717' : '#FFFFFF'),
         onDisappear: () => {
           this.popupController = undefined;
         }
