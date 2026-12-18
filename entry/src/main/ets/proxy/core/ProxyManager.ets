@@ -42,7 +42,7 @@ import {
   IPreferencesStore,
   ISecureVault
 } from '../../contracts/CoreContracts';
-import { appLogger } from '../../core/logging/SafeLogger';
+import { appLogger, redactSensitiveText } from '../../core/logging/SafeLogger';
 import {
   AutoSelectScoreWeights,
   ChainAdvancedConfig,
@@ -170,6 +170,25 @@ export { formatBatchRefreshSummary };
 
 interface DelayResponse {
   delay: number;
+}
+
+interface MihomoDelayError {
+  message?: string;
+}
+
+function describeDelayError(result: ControlResult): string {
+  const status: string = result.error ?? '测速请求失败';
+  if (result.body.length > 0) {
+    try {
+      const response: MihomoDelayError = JSON.parse(result.body);
+      if (response.message) {
+        return redactSensitiveText(response.message) + ' · ' + status;
+      }
+    } catch {
+      return status;
+    }
+  }
+  return status;
 }
 
 interface SelectionBody {
@@ -2200,6 +2219,7 @@ export class ProxyManagerImpl implements IProxyManager {
   // ---- runtime state ----
   private state: ProxyRuntimeState = ProxyRuntimeState.IDLE;
   private lastError: string = '';
+  private exitDelayError: string = '';
   private busy: boolean = false;
   private listeners: Array<(snap: ProxySnapshot) => void> = [];
   private secret: string = ProxyManagerImpl.PROCESS_SECRET;
@@ -5852,6 +5872,7 @@ export class ProxyManagerImpl implements IProxyManager {
       // name does not exist in the live config (stale selection / hot-reload
       // race) — also an offline-class condition, NOT a node failure (-1).
       const error: string = result.error !== undefined ? result.error : '';
+      this.exitDelayError = describeDelayError(result);
       if (error.indexOf('cannot reach') >= 0 || error.indexOf('(404)') >= 0) {
         return STICKY_PROBE_OFFLINE;
       }
@@ -6689,7 +6710,8 @@ export class ProxyManagerImpl implements IProxyManager {
     this.stopStickyHeartbeat();
     this.clearPostBootSilentWarmup();
     this.clearPostBootPoolReplenish();
-    this.snapshot.gateReason = '代理节点/链式出口测速均不可用，已阻止直连防泄露';
+    const reason: string = this.exitDelayError.length > 0 ? this.exitDelayError : '代理出口测速失败';
+    this.snapshot.gateReason = reason + '，已阻止直连防泄露';
     this.lastError = this.snapshot.gateReason;
     this.snapshot.lastError = this.snapshot.gateReason;
     this.blockNetworkTransition();
@@ -6831,6 +6853,7 @@ export class ProxyManagerImpl implements IProxyManager {
    * shut (never direct, never a plain 1-hop node in chained mode).
    */
   private async verifyAndSelectInitialExit(generation: number): Promise<boolean> {
+    this.exitDelayError = '';
     const epoch: number = this.networkHandoffEpoch;
     const id: number = NetworkWatcher.currentNetId();
     const current = (): boolean => this.routeCurrent(generation, epoch, id) &&
