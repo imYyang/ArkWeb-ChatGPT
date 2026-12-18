@@ -14,6 +14,9 @@ import { ProxyRuntimeState } from '../../contracts/ProxyContracts';
 export interface Palette {
   bgPage: string;
   bgCard: string;
+  panelCard: string;
+  segmentTrack: string;
+  segmentSelection: string;
   bgElevated: string;
   border: string;
   textPrimary: string;
@@ -37,6 +40,9 @@ export interface Palette {
 const LIGHT_PALETTE: Palette = {
   bgPage: '#F4F5F7',
   bgCard: '#FFFFFF',
+  panelCard: '#BDFFFFFF',
+  segmentTrack: '#15142846',
+  segmentSelection: '#F2FFFFFF',
   bgElevated: '#EEF0F4',
   border: '#E2E6EC',
   textPrimary: '#111827',
@@ -61,6 +67,9 @@ const LIGHT_PALETTE: Palette = {
 const DARK_PALETTE: Palette = {
   bgPage: '#111317',
   bgCard: '#1B1E24',
+  panelCard: '#B32B303A',
+  segmentTrack: '#66070B12',
+  segmentSelection: '#EB404857',
   bgElevated: '#252932',
   border: '#2E3440',
   textPrimary: '#F3F4F6',

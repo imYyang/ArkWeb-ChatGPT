@@ -9,6 +9,7 @@
  */
 
 import { curves } from '@kit.ArkUI';
+import { CONTROL_MATERIAL } from '../theme/Immersive';
 import { animateAt120Hz } from '../../core/performance/FrameRateHelper';
 import {
   PROXY_UI_DARK_KEY,
@@ -726,7 +727,7 @@ export struct ToggleRow {
       .accessibilityText(this.label + (this.localOn ? '，当前开启' : '，当前关闭'))
 
       Toggle({ type: ToggleType.Switch, isOn: this.localOn })
-        .clickEffect({ level: ClickEffectLevel.LIGHT, scale: 0.96 })
+        .systemMaterial(CONTROL_MATERIAL)
         // The switch track is compact; the tap band reaches 36vp.
         .responseRegion({
           x: 0,
@@ -986,6 +987,7 @@ export struct WeightSliderRow {
         step: 1,
         style: SliderStyle.OutSet
       })
+        .systemMaterial(CONTROL_MATERIAL)
         .width('100%')
         .trackColor(ProxyUiColors.field(this.darkMode))
         .selectedColor(ProxyUiColors.primary(this.darkMode))

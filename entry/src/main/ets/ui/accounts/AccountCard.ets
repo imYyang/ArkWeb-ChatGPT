@@ -282,7 +282,7 @@ export struct AccountCard {
     .padding(CARD_PADDING)
     .backgroundColor(this.isActive
       ? activeCardBackground(this.accentColor(), this.isDark)
-      : this.palette().bgCard)
+      : this.palette().panelCard)
     .border({
       // 1vp outer accent frame is the sole active-state outline cue; the
       // 3×26vp left bar and soft tint complete it without any text badge.

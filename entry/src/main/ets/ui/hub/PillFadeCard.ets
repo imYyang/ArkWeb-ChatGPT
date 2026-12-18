@@ -1,4 +1,5 @@
 import { curves } from '@kit.ArkUI';
+import { CONTROL_MATERIAL } from '../theme/Immersive';
 import { CoreServices } from '../../core/CoreServices';
 import { animateAt120Hz } from '../../core/performance/FrameRateHelper';
 import {
@@ -118,6 +119,7 @@ export struct PillFadeCard {
         .fontColor(this.palette().textSecondary)
         .constraintSize({ minWidth: 64 })
       Slider({ value: this.fieldValue(field), min: this.fieldMin(field), max: max, step: step })
+        .systemMaterial(CONTROL_MATERIAL)
         .enabled(field !== FadeField.Idle || this.draft.docked < PILL_MAX_FADE)
         .layoutWeight(1)
         .selectedColor(this.palette().accent)
@@ -175,6 +177,7 @@ export struct PillFadeCard {
               .fontColor(this.palette().textPrimary)
               .layoutWeight(1)
             Toggle({ type: ToggleType.Switch, isOn: this.draft.enabled })
+              .systemMaterial(CONTROL_MATERIAL)
               .selectedColor(this.palette().accentSolid)
               .accessibilityText('胶囊自动变淡')
               .onChange((on: boolean) => {
@@ -234,7 +237,7 @@ export struct PillFadeCard {
     }
     .padding(CARD_PADDING)
     .width('100%')
-    .backgroundColor(this.palette().bgCard)
+    .backgroundColor(this.palette().panelCard)
     .border({ width: CARD_BORDER, color: this.palette().border })
     .borderRadius(CARD_RADIUS)
     .clip(true)

@@ -414,7 +414,7 @@ export struct CapsuleBackupPanel {
     }
     .width('100%')
     .padding(CARD_PADDING)
-    .backgroundColor(this.palette().bgCard)
+    .backgroundColor(this.palette().panelCard)
     .border({ width: CARD_BORDER, color: this.palette().border })
     .borderRadius(CARD_RADIUS)
   }
@@ -540,7 +540,7 @@ export struct CapsuleBackupPanel {
     }
     .padding(CARD_PADDING)
     .width('100%')
-    .backgroundColor(this.palette().bgCard)
+    .backgroundColor(this.palette().panelCard)
     .border({ width: CARD_BORDER, color: this.palette().border })
     .borderRadius(CARD_RADIUS)
   }
@@ -681,7 +681,7 @@ export struct CapsuleBackupPanel {
     }
     .width('100%')
     .padding(CARD_PADDING)
-    .backgroundColor(this.palette().bgCard)
+    .backgroundColor(this.palette().panelCard)
     .border({ width: CARD_BORDER, color: this.palette().border })
     .borderRadius(CARD_RADIUS)
   }

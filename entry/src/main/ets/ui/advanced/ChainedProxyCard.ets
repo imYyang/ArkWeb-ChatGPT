@@ -23,6 +23,7 @@
  */
 
 import { curves } from '@kit.ArkUI';
+import { CONTROL_MATERIAL } from '../theme/Immersive';
 import {
   ChainAdvancedConfig,
   HopAttributionResult,
@@ -1369,6 +1370,7 @@ export struct ChainedProxyCard {
             .layoutWeight(1)
 
           Toggle({ type: ToggleType.Switch, isOn: this.chainEnabled || this.preparingChain })
+            .systemMaterial(CONTROL_MATERIAL)
             .enabled(!this.saving)
             // Native Switch is 36x20vp; extend to the 36vp touch band.
             .responseRegion({ x: 0, y: -8, width: 36, height: 36 })

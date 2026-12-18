@@ -41,6 +41,7 @@
  */
 
 import { curves } from '@kit.ArkUI';
+import { CONTROL_MATERIAL } from '../theme/Immersive';
 import { DropdownLabel, DropdownChevron } from './ProxyUiWidgets';
 import {
   ProxyNode,
@@ -1558,6 +1559,7 @@ export struct NodeExplorerView {
             })
             .accessibilityText('仅看可用' + (this.availableOnly ? '，当前开启' : '，当前关闭'))
           Toggle({ type: ToggleType.Switch, isOn: this.availableOnly })
+            .systemMaterial(CONTROL_MATERIAL)
             // Native Switch is 36x20vp; extend to the 36vp touch band.
             .responseRegion({ x: 0, y: -8, width: 36, height: 36 })
             .accessibilityText('仅看可用开关' + (this.availableOnly ? '，当前开启' : '，当前关闭'))

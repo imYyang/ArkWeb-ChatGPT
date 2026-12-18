@@ -791,7 +791,7 @@ export struct AccountTabView {
     }
     .width('100%')
     .padding(SPACE_MD)
-    .backgroundColor(this.palette().bgCard)
+    .backgroundColor(this.palette().panelCard)
     .border({ width: CARD_BORDER, color: this.palette().accent })
     .borderRadius(CARD_RADIUS)
     .alignItems(HorizontalAlign.Start)

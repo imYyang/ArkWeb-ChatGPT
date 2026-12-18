@@ -13,6 +13,7 @@
  */
 
 import { curves } from '@kit.ArkUI';
+import { CONTROL_MATERIAL } from '../theme/Immersive';
 import {
   ProxyMode,
   ProxyRuntimeState,
@@ -687,6 +688,7 @@ export struct ProxyTabView {
           .layoutWeight(1)
           .textOverflow({ overflow: TextOverflow.Ellipsis })
         Toggle({ type: ToggleType.Switch, isOn: this.autoSwitchEnabled })
+          .systemMaterial(CONTROL_MATERIAL)
           .selectedColor(ProxyUiColors.primary(this.darkMode))
           .enabled(!this.autoScheduleSaving)
           .accessibilityText('自动选优切换')

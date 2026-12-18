@@ -132,7 +132,7 @@ export class ProxyUiColors {
 
   /** Card surface. */
   static card(dark: boolean): string {
-    return ProxyUiColors.palette(dark).bgCard;
+    return ProxyUiColors.palette(dark).panelCard;
   }
 
   /** Primary body text. */
@@ -270,19 +270,14 @@ export class ProxyUiColors {
     return ProxyUiColors.palette(dark).bgElevated;
   }
 
-  /**
-   * Recessed track behind the elevated HarmonyOS 7 segmented bar.
-   * Dark mode uses a deep `#11141A` well so the track reads as clearly
-   * recessed inside the `#1B1E24` card surface (the old `#1A1E26` was almost
-   * indistinguishable from the card and the bar visually vanished).
-   */
+  /** A translucent track shared with the control hub's tab switcher. */
   static segmentedTrack(dark: boolean): string {
-    return dark ? '#11141A' : '#ECEEF3';
+    return ProxyUiColors.palette(dark).segmentTrack;
   }
 
   /** Elevated active-segment surface (never solid brand blue). */
   static segmentedActiveSurface(dark: boolean): string {
-    return dark ? '#2B3240' : '#FFFFFF';
+    return ProxyUiColors.palette(dark).segmentSelection;
   }
 
   /** Hairline outline that keeps the dark-mode active segment crisp. */

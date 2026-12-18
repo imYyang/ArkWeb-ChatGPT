@@ -31,6 +31,7 @@
  * ForEach key.
  */
 import { curves } from '@kit.ArkUI';
+import { CONTROL_MATERIAL } from '../theme/Immersive';
 import {
   MobileDevicePreset,
   MobileUsFingerprint,
@@ -1015,7 +1016,7 @@ export struct FingerprintDetailSheet {
     }
     .width('100%')
     .padding(CARD_PADDING)
-    .backgroundColor(this.palette().bgCard)
+    .backgroundColor(this.palette().panelCard)
     .border({ width: CARD_BORDER, color: this.palette().border })
     .borderRadius(CARD_RADIUS)
   }
@@ -1076,7 +1077,7 @@ export struct FingerprintDetailSheet {
     }
     .width('100%')
     .padding(CARD_PADDING)
-    .backgroundColor(this.palette().bgCard)
+    .backgroundColor(this.palette().panelCard)
     .border({ width: CARD_BORDER, color: this.palette().border })
     .borderRadius(CARD_RADIUS)
   }
@@ -1277,7 +1278,7 @@ export struct FingerprintDetailSheet {
     }
     .width('100%')
     .padding(CARD_PADDING)
-    .backgroundColor(this.palette().bgCard)
+    .backgroundColor(this.palette().panelCard)
     .border({ width: CARD_BORDER, color: this.palette().border })
     .borderRadius(CARD_RADIUS)
   }
@@ -1439,7 +1440,7 @@ export struct FingerprintDetailSheet {
           .layoutWeight(1)
         Toggle({ type: ToggleType.Switch, isOn: this.draftCanvasNoise })
           .selectedColor(this.palette().accent)
-          .clickEffect({ level: ClickEffectLevel.LIGHT, scale: 0.96 })
+          .systemMaterial(CONTROL_MATERIAL)
           // Compact switch visual; the tap band reaches 36vp.
           .responseRegion({
             x: 0,
@@ -1466,7 +1467,7 @@ export struct FingerprintDetailSheet {
           .layoutWeight(1)
         Toggle({ type: ToggleType.Switch, isOn: this.draftWebglNoise })
           .selectedColor(this.palette().accent)
-          .clickEffect({ level: ClickEffectLevel.LIGHT, scale: 0.96 })
+          .systemMaterial(CONTROL_MATERIAL)
           // Compact switch visual; the tap band reaches 36vp.
           .responseRegion({
             x: 0,
@@ -1493,7 +1494,7 @@ export struct FingerprintDetailSheet {
           .layoutWeight(1)
         Toggle({ type: ToggleType.Switch, isOn: this.draftAudioNoise })
           .selectedColor(this.palette().accent)
-          .clickEffect({ level: ClickEffectLevel.LIGHT, scale: 0.96 })
+          .systemMaterial(CONTROL_MATERIAL)
           // Compact switch visual; the tap band reaches 36vp.
           .responseRegion({
             x: 0,
@@ -1520,7 +1521,7 @@ export struct FingerprintDetailSheet {
           .layoutWeight(1)
         Toggle({ type: ToggleType.Switch, isOn: this.draftClientRectsNoise })
           .selectedColor(this.palette().accent)
-          .clickEffect({ level: ClickEffectLevel.LIGHT, scale: 0.96 })
+          .systemMaterial(CONTROL_MATERIAL)
           // Compact switch visual; the tap band reaches 36vp.
           .responseRegion({
             x: 0,
@@ -1547,7 +1548,7 @@ export struct FingerprintDetailSheet {
           .layoutWeight(1)
         Toggle({ type: ToggleType.Switch, isOn: this.draftWebrtcProtection })
           .selectedColor(this.palette().accent)
-          .clickEffect({ level: ClickEffectLevel.LIGHT, scale: 0.96 })
+          .systemMaterial(CONTROL_MATERIAL)
           // Compact switch visual; the tap band reaches 36vp.
           .responseRegion({
             x: 0,
@@ -1574,7 +1575,7 @@ export struct FingerprintDetailSheet {
           .layoutWeight(1)
         Toggle({ type: ToggleType.Switch, isOn: this.draftHideWebView })
           .selectedColor(this.palette().accent)
-          .clickEffect({ level: ClickEffectLevel.LIGHT, scale: 0.96 })
+          .systemMaterial(CONTROL_MATERIAL)
           // Compact switch visual; the tap band reaches 36vp.
           .responseRegion({
             x: 0,
@@ -1600,7 +1601,7 @@ export struct FingerprintDetailSheet {
     }
     .width('100%')
     .padding(CARD_PADDING)
-    .backgroundColor(this.palette().bgCard)
+    .backgroundColor(this.palette().panelCard)
     .border({ width: CARD_BORDER, color: this.palette().border })
     .borderRadius(CARD_RADIUS)
   }
@@ -1788,7 +1789,7 @@ export struct FingerprintDetailSheet {
               .layoutWeight(1)
             Toggle({ type: ToggleType.Switch, isOn: this.autoSyncUa })
               .selectedColor(this.palette().accent)
-              .clickEffect({ level: ClickEffectLevel.LIGHT, scale: 0.96 })
+              .systemMaterial(CONTROL_MATERIAL)
               // Compact switch visual; the tap band reaches 36vp.
               .responseRegion({
                 x: 0,
@@ -1921,7 +1922,7 @@ export struct FingerprintDetailSheet {
     }
     .width('100%')
     .padding(CARD_PADDING)
-    .backgroundColor(this.palette().bgCard)
+    .backgroundColor(this.palette().panelCard)
     .border({ width: CARD_BORDER, color: this.palette().border })
     .borderRadius(CARD_RADIUS)
   }
@@ -2021,7 +2022,7 @@ export struct FingerprintDetailSheet {
     }
     .width('100%')
     .padding({ left: SPACE_LG, right: SPACE_LG, top: SPACE_SM, bottom: SPACE_LG })
-    .backgroundColor(this.palette().bgCard)
+    .backgroundColor(this.palette().panelCard)
     .border({ width: { top: CARD_BORDER }, color: this.palette().border })
   }
 

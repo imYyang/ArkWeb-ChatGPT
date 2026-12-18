@@ -8,6 +8,7 @@
  * advanced tab implementations (Worker 8) — it never imports them.
  */
 import { curves } from '@kit.ArkUI';
+import { CONTROL_MATERIAL } from '../theme/Immersive';
 import { DropdownChevron } from '../proxy/ProxyUiWidgets';
 import { MobileUsFingerprint, MuseAccountProfile, SecChBrandVersion } from '../../contracts/ProfileContracts';
 import { animateAt120Hz } from '../../core/performance/FrameRateHelper';
@@ -411,6 +412,7 @@ export struct ControlHubSheet {
           .margin({ left: SPACE_SM })
 
         Toggle({ type: ToggleType.Switch, isOn: this.proxySnapshot.state === ProxyRuntimeState.RUNNING })
+          .systemMaterial(CONTROL_MATERIAL)
           .selectedColor(this.palette().accent)
           // Native Switch is 36x20vp; extend to the 36vp touch band.
           .responseRegion({ x: 0, y: -8, width: 36, height: 36 })
@@ -433,7 +435,7 @@ export struct ControlHubSheet {
       .width('100%')
       .height(36)
       .padding({ left: CARD_PADDING, right: CARD_PADDING })
-      .backgroundColor(this.palette().bgCard)
+      .backgroundColor(this.palette().panelCard)
       .border({ width: CARD_BORDER, color: this.palette().border })
       .borderRadius(CARD_RADIUS)
       .alignItems(VerticalAlign.Center)
@@ -444,12 +446,12 @@ export struct ControlHubSheet {
 
   /** Recessed segmented track: a touch darker than the page surface. */
   private segmentTrackColor(): string {
-    return this.isDark ? '#15181D' : '#E9EDF2';
+    return this.palette().segmentTrack;
   }
 
   /** Elevated active segment pill. */
   private segmentActiveColor(): string {
-    return this.isDark ? '#272D38' : '#FFFFFF';
+    return this.palette().segmentSelection;
   }
 
   /** Subtle elevated-thumb shadow in light mode only. */
@@ -792,7 +794,7 @@ export struct ControlHubSheet {
     }
     .width('100%')
     .padding(CARD_PADDING)
-    .backgroundColor(this.palette().bgCard)
+    .backgroundColor(this.palette().panelCard)
     .border({ width: CARD_BORDER, color: this.palette().border })
     .borderRadius(CARD_RADIUS)
     .alignItems(HorizontalAlign.Start)

@@ -15,6 +15,7 @@
  */
 
 import { curves } from '@kit.ArkUI';
+import { CONTROL_MATERIAL } from '../theme/Immersive';
 import {
   PROXY_UI_DARK_KEY,
   UiNetworkAutomationState,
@@ -498,7 +499,7 @@ export struct NetworkAutomationCard {
         .accessibilityText('规则动作 ' + autoActionLabel(rule.action))
 
       Toggle({ type: ToggleType.Switch, isOn: rule.enabled })
-        .clickEffect({ level: ClickEffectLevel.LIGHT, scale: 0.96 })
+        .systemMaterial(CONTROL_MATERIAL)
         .responseRegion({
           x: 0,
           y: touchBandOffsetY(TOGGLE_VISUAL_HEIGHT),
@@ -682,7 +683,7 @@ export struct NetworkAutomationCard {
         .layoutWeight(1)
 
         Toggle({ type: ToggleType.Switch, isOn: this.state.enabled })
-          .clickEffect({ level: ClickEffectLevel.LIGHT, scale: 0.96 })
+          .systemMaterial(CONTROL_MATERIAL)
           .responseRegion({
             x: 0,
             y: touchBandOffsetY(TOGGLE_VISUAL_HEIGHT),

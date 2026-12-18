@@ -258,7 +258,7 @@ export struct ListenerPortCard {
     }
     .padding(CARD_PADDING)
     .width('100%')
-    .backgroundColor(this.palette().bgCard)
+    .backgroundColor(this.palette().panelCard)
     .border({ width: CARD_BORDER, color: this.palette().border })
     .borderRadius(CARD_RADIUS)
     .clip(true)
