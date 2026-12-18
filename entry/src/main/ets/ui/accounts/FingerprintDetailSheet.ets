@@ -2053,7 +2053,6 @@ export struct FingerprintDetailSheet {
     }
     .width('100%')
     .height('100%')
-    .backgroundColor(this.palette().bgPage)
   }
 }
 

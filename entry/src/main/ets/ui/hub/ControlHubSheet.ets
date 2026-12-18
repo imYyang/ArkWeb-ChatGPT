@@ -1130,7 +1130,6 @@ export struct ControlHubSheet {
     }
     .width('100%')
     .height('100%')
-    .backgroundColor(this.palette().bgPage)
     .borderRadius(this.isPhoneLayout() ? RADIUS_LG : 0)
   }
 }

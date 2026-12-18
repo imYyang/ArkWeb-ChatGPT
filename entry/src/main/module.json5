@@ -2,6 +2,12 @@
   "module": {
     "name": "entry",
     "type": "entry",
+    "metadata": [
+      {
+        "name": "ohos.arkui.UIMaterial.state",
+        "value": "enable"
+      }
+    ],
     "srcEntry": "./ets/application/MyAbilityStage.ets",
     "description": "$string:module_desc",
     "mainElement": "EntryAbility",

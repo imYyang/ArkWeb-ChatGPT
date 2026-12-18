@@ -297,7 +297,6 @@ export struct AdvancedProxyTabView {
     }
     .width('100%')
     .height('100%')
-    .backgroundColor(ProxyUiColors.bg(this.darkMode))
   }
 }
 

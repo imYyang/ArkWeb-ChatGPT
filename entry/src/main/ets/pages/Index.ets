@@ -29,6 +29,7 @@ import { WebLoadState, WebNavCommand } from '../contracts/WebContracts';
 import { fingerprintSheetTitle } from '../ui/accounts/FingerprintDetailSheet';
 import { setProxyUiDark } from '../ui/proxy/ProxyUiModels';
 import { Palette, getPalette } from '../ui/theme/DesignTokens';
+import { SHEET_MATERIAL } from '../ui/theme/Immersive';
 import { CHAT_INPUT_FOCUS_JS, HOVER_FIX_JS, PULL_REFRESH_JS } from '../component/WebInteractionScripts';
 import { PASSIVE_ROOT_LISTENERS_JS, MEASURED_RENDER_JS, SCROLL_PERF_JS, SIDEBAR_SCROLL_CSS, HAS_INVALIDATION_GUARD_JS } from '../component/WebPerformanceScripts';
 import { SVG_EVENODD_FIX_JS } from '../component/WebRenderingFixes';
@@ -3418,7 +3419,7 @@ struct WebComponent {
         Column() { this.hubModalBuilder() }
           .width(TABLET_HUB_WIDTH_VP)
           .height('100%')
-          .backgroundColor(this.palette().bgPage)
+          .backgroundBlurStyle(BlurStyle.COMPONENT_THICK, { colorMode: ThemeColorMode.SYSTEM })
           .shadow({ radius: 24, color: '#33000000', offsetX: -4, offsetY: 0 })
       }
 
@@ -3440,7 +3441,8 @@ struct WebComponent {
           // ControlHubSheet 自带标题栏 ✕，系统关闭按钮会重复。
           showClose: false,
           enableOutsideInteractive: false,
-          backgroundColor: this.palette().bgPage,
+          systemMaterial: SHEET_MATERIAL,
+          backgroundColor: SHEET_MATERIAL ? undefined : this.palette().bgPage,
           // 跨过 700vp 断点时手机 sheet 被销毁会触发 onDisappear，
           // 不能把 hubVisible 清掉（平板停靠面板接管）；只有手机布局内的真实消失才关闭。
           onDisappear: (): void => {
@@ -3459,7 +3461,8 @@ struct WebComponent {
           dragBar: true,
           showClose: true,
           title: { title: this.fingerprintSheetTitleText() },
-          backgroundColor: this.palette().bgPage,
+          systemMaterial: SHEET_MATERIAL,
+          backgroundColor: SHEET_MATERIAL ? undefined : this.palette().bgPage,
           onDisappear: (): void => { this.fpVisible = false; }
         })
 
@@ -3472,7 +3475,8 @@ struct WebComponent {
           dragBar: true,
           // SubscriptionSheet 自带标题 + 完成按钮。
           showClose: false,
-          backgroundColor: this.palette().bgPage,
+          systemMaterial: SHEET_MATERIAL,
+          backgroundColor: SHEET_MATERIAL ? undefined : this.palette().bgPage,
           onDisappear: (): void => { this.subVisible = false; }
         })
 

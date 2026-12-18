@@ -723,7 +723,6 @@ export struct AccountTabView {
       .padding({ left: SPACE_LG, right: SPACE_LG, top: SPACE_SM, bottom: 32 })
     }
     .width('100%')
-    .backgroundColor(this.palette().bgPage)
   }
 
   @Builder

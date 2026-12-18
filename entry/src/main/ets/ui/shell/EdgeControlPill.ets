@@ -736,14 +736,14 @@ export struct EdgeControlPill {
   }
 
   /** Side-aware capsule corners: flat edge against the screen border. */
-  private capsuleRadius(): BorderRadiuses {
+  private capsuleRadius(): OutlineRadiuses {
     if (this.dragging) {
       const r: number = this.expanded ? PILL_EXPANDED_HEIGHT_VP / 2 : PILL_WIDTH_VP / 2;
       return { topLeft: r, topRight: r, bottomLeft: r, bottomRight: r };
     }
     const radius: number = PILL_DOCK_RADIUS_VP;
     if (this.dockSide === PILL_SIDE_LEFT) {
-      const left: BorderRadiuses = {
+      const left: OutlineRadiuses = {
         topLeft: 0,
         bottomLeft: 0,
         topRight: radius,
@@ -751,7 +751,7 @@ export struct EdgeControlPill {
       };
       return left;
     }
-    const right: BorderRadiuses = {
+    const right: OutlineRadiuses = {
       topLeft: radius,
       bottomLeft: radius,
       topRight: 0,
@@ -761,7 +761,7 @@ export struct EdgeControlPill {
   }
 
   private pillSurfaceColor(): string {
-    // Clean solid high-opacity surface in both themes (no blur, no glow).
+    // Solid rim for the update marker above the translucent capsule.
     if (this.isDark) {
       return this.palette().bgElevated;
     }
@@ -1062,7 +1062,10 @@ export struct EdgeControlPill {
     .padding(this.capsulePadding())
     .alignItems(VerticalAlign.Center)
     .borderRadius(this.capsuleRadius())
-    .backgroundColor(this.expanded ? this.pillSurfaceColor() : Color.Transparent)
+    .backgroundBlurStyle(BlurStyle.COMPONENT_THIN, { colorMode: ThemeColorMode.SYSTEM })
+    .backgroundColor(this.isDark ? '#42202733' : '#4DFFFFFF')
+    .outline({ width: 0.5, color: this.isDark ? '#38FFFFFF' : '#A6FFFFFF', radius: this.capsuleRadius() })
+    .shadow({ radius: 10, color: this.isDark ? '#40000000' : '#1A142946', offsetY: 3 })
     .position(this.dockPosition())
     .markAnchor(this.dockAnchor())
     .translate({ x: this.dragDxVp, y: 0 })

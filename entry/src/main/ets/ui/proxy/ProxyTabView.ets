@@ -886,7 +886,6 @@ export struct ProxyTabView {
     }
     .width('100%')
     .height('100%')
-    .backgroundColor(ProxyUiColors.bg(this.darkMode))
     // Hidden hub tab / dismissed sheet reports visible area 0 → stop boost.
     .onVisibleAreaChange([0.0, 0.5, 1.0], (_isExpanding: boolean, currentRatio: number): void => {
       this.onScrollSurfaceVisibilityChanged(currentRatio);
