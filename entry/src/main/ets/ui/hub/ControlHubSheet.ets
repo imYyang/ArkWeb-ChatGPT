@@ -126,23 +126,13 @@ export const HUB_HEADER_BUTTON_HIT_HEIGHT_VP: number = 44;
 /** Muse home origin prefix (matches MUSE_HOME_URL / AppConfig). */
 const MUSE_HOME_ORIGIN: string = 'https://chatgpt.com';
 
-/**
- * True when the header should offer the ⌂ home shortcut: any loaded page
- * that is not the Muse home origin — e.g. the local
- * `resource://rawfile/fp_selftest.html` self-test page.
- */
+/** Offer the home shortcut for pages outside the ChatGPT home origin. */
 export function shouldShowHomeShortcut(currentUrl: string): boolean {
   const url: string = currentUrl.trim();
   return url.length > 0 && !url.toLowerCase().startsWith(MUSE_HOME_ORIGIN);
 }
 
-/**
- * True ONLY while the WebView is showing the local fingerprint self-test
- * page. Index reuses this to render its native `‹ 返回主页` top bar; every
- * other page (chatgpt.com, external auth, web_error) stays fully immersive.
- * Both local schemes the engine may report for `$rawfile()` are accepted,
- * and matching is case-insensitive with an optional query/hash suffix.
- */
+/** Recognize the local report document in the drawer's ArkWeb instance. */
 export function isFingerprintSelfTestUrl(url: string): boolean {
   const normalized: string = url.trim().toLowerCase();
   if (normalized.indexOf('fp_selftest.html') < 0) {
@@ -799,7 +789,7 @@ export struct ControlHubSheet {
 
         // Genuinely useful actions only: system edge-swipe already handles
         // back, so the old greyed-out ‹ / › pair is gone. A ⌂ shortcut
-        // appears while a non-home page (e.g. fp_selftest.html) is loaded.
+        // appears while the browser displays a page outside the home origin.
         Row({ space: HUB_HEADER_BUTTON_GAP_VP }) {
           if (shouldShowHomeShortcut(this.webLoadState.currentUrl)) {
             this.navButton('回主页', HubGlyph.HOME, WebNavCommand.HOME)

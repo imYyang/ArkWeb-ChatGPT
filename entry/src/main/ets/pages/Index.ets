@@ -19,14 +19,14 @@ import { OAuthSheet } from '../component/OAuthSheet'
 // AppUiSnapshot；本页只做投影与转发。EntryAbility.onCreate 已预载同一个实例。
 import { AppCoordinator, AppUiSnapshot, buildDefaultAppUiSnapshot } from '../app/AppCoordinator';
 import { ControlHubModalHost, FingerprintSheetHost, SubscriptionSheetHost } from '../app/ShellPanels';
-import { HubTab, isFingerprintSelfTestUrl } from '../ui/hub/ControlHubSheet';
+import { HubTab } from '../ui/hub/ControlHubSheet';
 import { shouldShowUpdateBadge } from '../core/update/GitHubUpdateChecker';
 import { EdgeControlPill } from '../ui/shell/EdgeControlPill';
 import { MuseAccountProfile } from '../contracts/ProfileContracts';
 import { ProxyRuntimeState } from '../contracts/ProxyContracts';
 import { WebLoadState, WebNavCommand } from '../contracts/WebContracts';
 import { fingerprintSheetTitle } from '../ui/accounts/FingerprintDetailSheet';
-import { FingerprintReport, FingerprintSection } from '../ui/accounts/FingerprintReport';
+import { FingerprintReport } from '../ui/accounts/FingerprintReport';
 import { setProxyUiDark } from '../ui/proxy/ProxyUiModels';
 import { Palette, getPalette } from '../ui/theme/DesignTokens';
 import { DIALOG_MATERIAL, SHEET_MATERIAL } from '../ui/theme/Immersive';
@@ -595,9 +595,6 @@ struct WebComponent {
   // 声明成 @State 时，每次赋值都会走一遍"标记脏 + 通知订阅者 + 触发重建检查"的流程，
   // 却没有任何 UI 依赖它 —— 纯属开销。改成普通字段即可。
   private currentUrl: string = url;
-  private reportPort?: webview.WebMessagePort;
-  @State private reportSections: Array<FingerprintSection> = [];
-  @State private showReportMedia: boolean = false;
   @State oauthVisible: boolean = false;
   @State oauthUrl: string = '';
   @StorageLink('coldStartUrl') @Watch('onColdStartUrlChange') coldStartUrl: string = '';
@@ -623,6 +620,8 @@ struct WebComponent {
   @State hubTab: HubTab = HubTab.ACCOUNTS;
   /** 指纹详情半模态。 */
   @State fpVisible: boolean = false;
+  @State private reportVisible: boolean = false;
+  @State private showReportMedia: boolean = false;
   @State fpProfileId: string = '';
   /** 订阅管理半模态。 */
   @State subVisible: boolean = false;
@@ -763,7 +762,7 @@ struct WebComponent {
 
   private hubSheetSize(): SheetSize {
     if (!this.hubVisible) { return SheetSize.MEDIUM; }
-    return this.hubKeyboardHeight > 0 && !this.fpVisible && !this.subVisible
+    return this.hubKeyboardHeight > 0 && !this.fpVisible && !this.subVisible && !this.reportVisible
       ? SheetSize.LARGE : this.restingHubSize;
   }
 
@@ -777,7 +776,7 @@ struct WebComponent {
   }
 
   private hubKeyboardInset(): number {
-    if (!this.hubVisible || this.fpVisible || this.subVisible ||
+    if (!this.hubVisible || this.fpVisible || this.subVisible || this.reportVisible ||
       !Number.isFinite(this.hubKeyboardHeight)) { return 0; }
     return Math.max(0, Math.min(this.pxToVp(this.hubKeyboardHeight), this.screenHeightVp() - 240));
   }
@@ -1398,6 +1397,10 @@ struct WebComponent {
 
   /** Hub 头部的前进/后退/刷新/主页/指纹自检命令。 */
   private handleNavCommand(command: WebNavCommand): void {
+    if (command === WebNavCommand.OPEN_FP_TEST) {
+      this.reportVisible = true;
+      return;
+    }
     if (!this.webAttached) {
       return;
     }
@@ -1428,41 +1431,12 @@ struct WebComponent {
         }
         this.currentUrl = url;
         this.dispatchBlanklessLoad(url);
-      } else if (command === WebNavCommand.OPEN_FP_TEST) {
-        const fpUrl: string = 'resource://rawfile/fp_selftest.html';
-        this.currentUrl = fpUrl;
-        this.markHandoffLoadStarted(fpUrl);
-        this.controller.loadUrl(fpUrl);
       }
       this.perfMark('navCommand', command);
     } catch (err) {
       console.error('导航命令失败 ' + command + ':', JSON.stringify(err));
     }
     this.refreshWebLoadState(false, false);
-  }
-
-  /** True only while the local fingerprint self-test page is on screen. */
-  private selfTestVisible(): boolean {
-    return isFingerprintSelfTestUrl(this.webLoadState.currentUrl);
-  }
-
-  private connectFingerprintReport(): void {
-    const ports: Array<webview.WebMessagePort> = this.controller.createWebMessagePorts();
-    this.reportPort = ports[1];
-    this.reportPort.onMessageEvent((message: webview.WebMessage): void => {
-      if (typeof message === 'string') {
-        const sections: Array<FingerprintSection> = JSON.parse(message);
-        this.reportSections = sections;
-      }
-    });
-    this.controller.postMessage('fingerprint-report', [ports[0]], '*');
-  }
-
-  private closeFingerprintReport(): void {
-    this.reportPort?.close();
-    this.reportPort = undefined;
-    this.reportSections = [];
-    this.showReportMedia = false;
   }
 
   /**
@@ -2161,11 +2135,15 @@ struct WebComponent {
 
   onBackPress() {
     // 最上层模态优先关闭（与 ArkWeb-Muse 参考实现一致）：
-    // 指纹详情、订阅管理 > Control Hub > OAuth 半模态 > 网页后退。
+    // 自检 > 指纹详情、订阅管理 > Control Hub > OAuth 半模态 > 网页后退。
+    if (this.reportVisible) {
+      if (this.showReportMedia) { this.showReportMedia = false; }
+      else { this.reportVisible = false; }
+      return true;
+    }
     if (this.fpVisible) { this.fpVisible = false; return true; }
     if (this.subVisible) { this.subVisible = false; return true; }
     if (this.hubVisible) { this.hubVisible = false; return true; }
-    if (this.showReportMedia) { this.showReportMedia = false; return true; }
     if (this.oauthVisible) {
       let wentBack: boolean = false;
       if (this.popupController !== undefined) {
@@ -2591,7 +2569,6 @@ struct WebComponent {
 
   aboutToDisappear(): void {
     this.handoffToast.dispose();
-    this.reportPort?.close();
     this.pageDisposed = true;
     this.cancelDocumentRetry();
     this.handoffNav.clear();
@@ -2649,16 +2626,12 @@ struct WebComponent {
     //   进而触发网页重排（ChatGPT 是响应式的，宽度变化会重算布局）。
     Stack({ alignContent: Alignment.TopEnd }) {
       Column() {
-      if (this.selfTestVisible() && this.showReportMedia) {
-        this.reportMediaTopBar()
-      }
       // src 置空：首次导航延后到 onControllerAttached 里设完 UA 再用 loadUrl 发起，
       // 避免"先按默认 UA 加载一遍、再设 UA 刷新一遍"的整页二次加载。
       // renderMode: ASYNC_RENDER —— GPU 合成脱离 ArkUI 主线程（API 12+；
       // 手机/平板视口远小于 7680px 上限，无副作用）。
       Web({ src: '', controller: this.controller, renderMode: RenderMode.ASYNC_RENDER })
             .layoutWeight(1)
-            .accessibilityLevel(this.selfTestVisible() && !this.showReportMedia ? 'no-hide-descendants' : 'auto')
             // 【手势拦截：修复"侧边栏/列表滑动不滚动、像在用鼠标拖拽"】
             //
             // 真机实测链条（Pura 80 Ultra / API 26）：
@@ -2851,13 +2824,6 @@ struct WebComponent {
             })
             .onPageBegin((event) => {
               this.webOverlayOpen = false;
-              if (this.reportPort) { this.closeFingerprintReport(); }
-              if (isFingerprintSelfTestUrl(event.url)) {
-                this.currentUrl = event.url;
-                this.jsBridge.onNavigation(event.url);
-                this.refreshWebLoadState(true, false);
-                return;
-              }
               // about:blank（账号切换时由 coordinator 下发）不是会话文档：直接忽略。
               if (event.url === 'about:blank') {
                 this.jsBridge.onNavigation(event.url);
@@ -2884,12 +2850,6 @@ struct WebComponent {
               this.refreshWebLoadState(true, false);
             })
             .onPageEnd((event) => {
-              // Local documents have their own lifecycle outside HTTP handoff handling.
-              if (isFingerprintSelfTestUrl(event.url) && this.selfTestVisible()) {
-                this.connectFingerprintReport();
-                this.refreshWebLoadState(false, false);
-                return;
-              }
               // about:blank 加载完成不算"有可见文档"，也不做任何首屏记账。
               if (event.url === 'about:blank') {
                 return;
@@ -3387,18 +3347,6 @@ struct WebComponent {
         }
       })
 
-      if (this.selfTestVisible()) {
-        FingerprintReport({
-          sections: this.reportSections,
-          isDark: this.sysIsDark,
-          topInset: this.statusBarTopVp(),
-          bottomInset: this.bottomInsetVp(),
-          onHome: (): void => { this.handleNavCommand(WebNavCommand.HOME); },
-          onMedia: (): void => { this.showReportMedia = true; }
-        })
-          .visibility(this.showReportMedia ? Visibility.Hidden : Visibility.Visible)
-      }
-
       // ===== 账号/代理浮窗（叠在 Web 之上，贴右边缘）=====
       // 与 ArkWeb-Muse 1:1：收起时是带状态环的 G1/G2 徽章，
       // 第一次点击展开为账号名 + 路由摘要，第二次点击打开 Control Hub。
@@ -3498,6 +3446,32 @@ struct WebComponent {
           onDisappear: (): void => { this.fpVisible = false; }
         })
 
+      // 自检抽屉叠在当前面板上，沿用底层页面的滚动位置与编辑状态。
+      Stack() {}
+        .width(1).height(1).opacity(0)
+        .bindSheet($$this.reportVisible, this.reportSheetBuilder, {
+          preferType: SheetType.BOTTOM,
+          detents: [SheetSize.MEDIUM, SheetSize.LARGE],
+          scrollSizeMode: ScrollSizeMode.CONTINUOUS,
+          dragBar: true,
+          showClose: true,
+          title: { title: '指纹与 WebRTC 自检' },
+          enableOutsideInteractive: false,
+          systemMaterial: SHEET_MATERIAL,
+          backgroundColor: SHEET_MATERIAL ? undefined : this.palette().bgPage,
+          onWillDismiss: (action: DismissSheetAction): void => {
+            if (action.reason === DismissReason.PRESS_BACK && this.showReportMedia) {
+              this.showReportMedia = false;
+            } else {
+              action.dismiss();
+            }
+          },
+          onDisappear: (): void => {
+            this.reportVisible = false;
+            this.showReportMedia = false;
+          }
+        })
+
       // 订阅管理半模态。
       Stack() {}
         .width(1).height(1).opacity(0)
@@ -3541,33 +3515,14 @@ struct WebComponent {
   }
 
   @Builder
-  private reportMediaTopBar() {
-    Row() {
-      Text('‹ 返回自检')
-        .fontSize(16)
-        .fontWeight(FontWeight.Medium)
-        .fontColor(this.sysIsDark ? '#93C5FD' : this.palette().accent)
-        .height(44)
-        .padding({ left: 16, right: 12 })
-        .textAlign(TextAlign.Center)
-        .clickEffect({ level: ClickEffectLevel.LIGHT, scale: 0.96 })
-        .onClick(() => { this.showReportMedia = false; })
-        .accessibilityText('返回自检')
-
-      Text('画布、音频与布局')
-        .fontSize(16)
-        .fontWeight(FontWeight.Medium)
-        .fontColor(this.palette().textPrimary)
-        .maxLines(1)
-        .textOverflow({ overflow: TextOverflow.Ellipsis })
-        .textAlign(TextAlign.End)
-        .layoutWeight(1)
-        .padding({ right: 16 })
-    }
-    .width('100%')
-    .height(44)
-    .backgroundColor(this.sysIsDark ? this.palette().bgPage : this.palette().bgCard)
-    .border({ width: { bottom: 1 }, color: this.palette().border })
+  private reportSheetBuilder() {
+    FingerprintReport({
+      isDark: this.sysIsDark,
+      showMedia: $showReportMedia,
+      userAgent: resolveUserAgent(this.screenWidthVp()),
+      // The coordinator places the active profile script before web-session restoration.
+      profileScripts: this.ui.documentStartScripts.slice(0, 1)
+    })
   }
 
   /** Control Hub 容器：多开、代理、高级代理和设置共用底部导航。 */
@@ -3621,11 +3576,7 @@ struct WebComponent {
       isDark: this.sysIsDark,
       coordinator: this.coordinator,
       onDone: (): void => { this.fpVisible = false; },
-      // 先关 Hub 再导航到自检页，否则 Hub sheet 会盖住 WebView。
-      onSelfTest: (): void => {
-        this.hubVisible = false;
-        this.handleNavCommand(WebNavCommand.OPEN_FP_TEST);
-      }
+      onSelfTest: (): void => { this.reportVisible = true; }
     })
   }
 

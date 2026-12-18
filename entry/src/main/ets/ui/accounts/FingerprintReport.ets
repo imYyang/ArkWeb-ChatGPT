@@ -1,6 +1,7 @@
 import { getPalette, Palette, CARD_GAP, SPACE_LG, SPACE_MD, SPACE_SM, WEIGHT_MEDIUM,
   WEIGHT_SEMI, BODY, TITLE_ROW, TITLE_SECTION, RADIUS_LG } from '../theme/DesignTokens';
-import { CONTROL_MATERIAL, SHEET_MATERIAL } from '../theme/Immersive';
+import { webview } from '@kit.ArkWeb';
+import { isFingerprintSelfTestUrl } from '../hub/ControlHubSheet';
 
 interface ReportField {
   label: string;
@@ -8,7 +9,7 @@ interface ReportField {
   status: string;
 }
 
-export interface FingerprintSection {
+interface FingerprintSection {
   id: string;
   title: string;
   fields: Array<ReportField>;
@@ -42,12 +43,29 @@ function readableValue(value: string): string {
 
 @Component
 export struct FingerprintReport {
-  @Prop sections: Array<FingerprintSection> = [];
   @Prop isDark: boolean = false;
-  @Prop topInset: number = 0;
-  @Prop bottomInset: number = 0;
-  onHome: () => void = (): void => {};
-  onMedia: () => void = (): void => {};
+  @Link showMedia: boolean;
+  userAgent: string = '';
+  profileScripts: Array<ScriptItem> = [];
+  @State private sections: Array<FingerprintSection> = [];
+  private controller: webview.WebviewController = new webview.WebviewController();
+  private reportPort?: webview.WebMessagePort;
+
+  private connectReport(): void {
+    const ports: Array<webview.WebMessagePort> = this.controller.createWebMessagePorts();
+    this.reportPort = ports[1];
+    this.reportPort.onMessageEvent((message: webview.WebMessage): void => {
+      if (typeof message === 'string') {
+        const sections: Array<FingerprintSection> = JSON.parse(message);
+        this.sections = sections;
+      }
+    });
+    this.controller.postMessage('fingerprint-report', [ports[0]], '*');
+  }
+
+  aboutToDisappear(): void {
+    this.reportPort?.close();
+  }
 
   private palette(): Palette {
     return getPalette(this.isDark);
@@ -57,31 +75,6 @@ export struct FingerprintReport {
     if (field.status === 'ok') { return this.palette().success; }
     if (field.status === 'fail' || field.value.startsWith('error:')) { return this.palette().danger; }
     return field.value === '…' ? this.palette().textMuted : this.palette().textPrimary;
-  }
-
-  @Builder
-  private navigationTitle() {
-    Row({ space: SPACE_MD }) {
-      Button({ type: ButtonType.Circle }) {
-        SymbolGlyph($r('sys.symbol.chevron_left'))
-          .fontSize(19)
-          .fontColor([$r('sys.color.font_primary')])
-      }
-      .width(40)
-      .height(40)
-      .systemMaterial(CONTROL_MATERIAL)
-      .accessibilityText('返回主页')
-      .onClick((): void => { this.onHome(); })
-
-      Text('指纹与 WebRTC 自检')
-        .fontSize(18)
-        .fontWeight(WEIGHT_SEMI)
-        .fontColor(this.palette().textPrimary)
-        .maxLines(1)
-        .layoutWeight(1)
-    }
-    .width('100%')
-    .height('100%')
   }
 
   @Builder
@@ -185,11 +178,43 @@ export struct FingerprintReport {
     .padding(SPACE_LG)
     .borderRadius(RADIUS_LG)
     .backgroundColor(this.palette().panelCard)
-    .onClick((): void => { this.onMedia(); })
+    .onClick((): void => { this.showMedia = true; })
   }
 
   build() {
-    Navigation() {
+    Stack({ alignContent: Alignment.TopStart }) {
+      // Keep one local Web instance for both the report and the original media output.
+      Column() {
+        if (this.showMedia) {
+          Button('‹ 返回自检', { type: ButtonType.Capsule })
+            .height(40)
+            .fontSize(TITLE_ROW)
+            .fontColor(this.palette().accent)
+            .backgroundColor(this.palette().panelCard)
+            .margin({ left: SPACE_LG, bottom: SPACE_SM })
+            .onClick((): void => { this.showMedia = false; })
+        }
+        Web({ src: '', controller: this.controller })
+          .width('100%')
+          .layoutWeight(1)
+          .javaScriptAccess(true)
+          .darkMode(WebDarkMode.Auto)
+          .runJavaScriptOnDocumentStart(this.profileScripts)
+          .onControllerAttached((): void => {
+            this.controller.setCustomUserAgent(this.userAgent);
+            this.controller.loadUrl('resource://rawfile/fp_selftest.html');
+          })
+          .onPageEnd((event: OnPageEndEvent): void => {
+            if (isFingerprintSelfTestUrl(event.url)) { this.connectReport(); }
+          })
+      }
+      .width('100%')
+      .height('100%')
+      .alignItems(HorizontalAlign.Start)
+      .opacity(this.showMedia ? 1 : 0)
+      .accessibilityLevel(this.showMedia ? 'auto' : 'no-hide-descendants')
+      .hitTestBehavior(this.showMedia ? HitTestMode.Default : HitTestMode.None)
+
       List({ space: CARD_GAP }) {
         if (this.sections.length === 0) {
           ListItem() {
@@ -210,22 +235,17 @@ export struct FingerprintReport {
       }
       .width('100%')
       .height('100%')
-      .contentStartOffset(68)
-      .contentEndOffset(this.bottomInset + SPACE_LG)
+      .contentStartOffset(SPACE_SM)
+      .contentEndOffset(SPACE_LG)
       .padding({ left: SPACE_LG, right: SPACE_LG })
       .scrollBar(BarState.Auto)
+      .nestedScroll({
+        scrollForward: NestedScrollMode.PARENT_FIRST,
+        scrollBackward: NestedScrollMode.SELF_FIRST
+      })
+      .visibility(this.showMedia ? Visibility.Hidden : Visibility.Visible)
     }
-    .mode(NavigationMode.Stack)
-    .titleMode(NavigationTitleMode.Mini)
-    .hideBackButton(true)
-    .title(this.navigationTitle(), { barStyle: BarStyle.STACK, systemMaterial: SHEET_MATERIAL })
     .width('100%')
     .height('100%')
-    .padding({ top: this.topInset })
-    .linearGradient({
-      angle: 165,
-      colors: [[this.isDark ? '#162539' : '#DDEBFF', 0],
-        [this.palette().bgPage, 0.46], [this.isDark ? '#132629' : '#E0F2EE', 1]]
-    })
   }
 }

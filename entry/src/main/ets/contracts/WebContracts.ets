@@ -23,7 +23,7 @@ export enum WebNavCommand {
   BACK = 'back',
   FORWARD = 'forward',
   HOME = 'home',
-  /** Open the fingerprint self-test page in a new tab/window. */
+  /** Present the fingerprint report in a bottom sheet over the current panel. */
   OPEN_FP_TEST = 'open_fp_test'
 }
 

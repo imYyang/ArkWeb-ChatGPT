@@ -80,10 +80,7 @@ export struct AccountTabHost {
       onDeleteProfile: (profileId: string): void => {
         this.coordinator?.deleteProfile(profileId);
       },
-      onOpenSelfTest: (): void => {
-        this.onCloseHub();
-        this.onOpenSelfTest();
-      }
+      onOpenSelfTest: (): void => { this.onOpenSelfTest(); }
     })
   }
 }
@@ -526,10 +523,7 @@ export struct FingerprintSheetHost {
             this.onDone();
           });
       },
-      onOpenSelfTest: (): void => {
-        this.onDone();
-        this.onSelfTest();
-      },
+      onOpenSelfTest: (): void => { this.onSelfTest(); },
       onCancel: (): void => {
         this.onDone();
       }
