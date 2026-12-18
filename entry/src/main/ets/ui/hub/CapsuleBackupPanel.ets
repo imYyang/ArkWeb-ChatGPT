@@ -16,7 +16,7 @@ import {
   exportCapsule, openCapsule, previewCapsuleRestore, scheduleCapsuleRestore, unlockPortableBackup
 } from '../../core/backup/CapsuleBackupService';
 import { CoreServices } from '../../core/CoreServices';
-import { animateAt120Hz, FRAME_RATE_120HZ } from '../../core/performance/FrameRateHelper';
+import { animateAt120Hz } from '../../core/performance/FrameRateHelper';
 import { ProxyDiagnostics, ProxyDiagEntry, formatDiagEntryLine } from '../../proxy/core/ProxyDiagnostics';
 import {
   DROPDOWN_ANIM_MS,
@@ -26,7 +26,6 @@ import {
   SPACE_SM,
   SPACE_MD,
   SPACE_LG,
-  RADIUS_MD,
   CARD_RADIUS,
   CARD_BORDER,
   CARD_PADDING,
@@ -34,14 +33,12 @@ import {
   CONTROL_RADIUS,
   FIELD_HEIGHT,
   FIELD_PLACEHOLDER,
-  TITLE_SHEET,
   TITLE_SECTION,
   TITLE_ROW,
   BODY,
   BUTTON_PRIMARY,
   BUTTON_COMPACT,
   CAPTION,
-  FONT_ICON,
   BUTTON_PRIMARY_HEIGHT,
   BUTTON_PRIMARY_RADIUS,
   BUTTON_COMPACT_HEIGHT,
@@ -50,42 +47,13 @@ import {
   COMPACT_INSETS,
   WEIGHT_REGULAR,
   WEIGHT_MEDIUM,
-  WEIGHT_SEMI,
-  WEIGHT_BOLD
+  WEIGHT_SEMI
 } from '../theme/DesignTokens';
-
-export const CAPSULE_SETTINGS_OPEN_KEY: string = 'ui.capsule.generalSettingsOpen';
-
-/**
- * 通用设置 enter/exit: a full-width opaque horizontal slide.
- *
- * The old 12 vp translate kept both surfaces on screen, so the account list
- * and the settings text blended during the exit and the panel only moved a
- * hair before vanishing ("退出的时候会先卡一下"). The asymmetric 120 Hz move
- * slides the whole opaque panel in from / out to the END edge: the outgoing
- * frame is visually complete on the very first frame and the clipped Stack
- * hides the teardown behind it.
- */
-export function capsuleSettingsTransition(): TransitionEffect {
-  return TransitionEffect.asymmetric(
-    TransitionEffect.move(TransitionEdge.END).animation({
-      duration: 200,
-      curve: curves.cubicBezierCurve(0.2, 0.85, 0.25, 1),
-      expectedFrameRateRange: FRAME_RATE_120HZ
-    }),
-    TransitionEffect.move(TransitionEdge.END).animation({
-      duration: 160,
-      curve: curves.cubicBezierCurve(0.35, 0, 0.7, 1),
-      expectedFrameRateRange: FRAME_RATE_120HZ
-    })
-  );
-}
 
 @Component
 export struct CapsuleBackupPanel {
   @Prop isDark: boolean = false;
   @BuilderParam additionalSettings: () => void = this.emptySettings;
-  onBack: () => void = (): void => {};
 
   @State private busy: boolean = false;
   @State private formMode: string = '';
@@ -687,60 +655,34 @@ export struct CapsuleBackupPanel {
   }
 
   build() {
-    Column({ space: SPACE_SM }) {
-      Row({ space: SPACE_SM }) {
-        Button({ type: ButtonType.Normal, stateEffect: true }) {
-          SymbolGlyph($r('sys.symbol.chevron_left'))
-            .fontSize(FONT_ICON)
-            .fontColor([this.palette().textPrimary])
-        }
-        .width(44)
-        .height(44)
-        .padding(0)
-        .backgroundColor(Color.Transparent)
-        .borderRadius(RADIUS_MD)
-        .clickEffect({ level: ClickEffectLevel.LIGHT, scale: 0.94 })
-        .accessibilityText('返回多开账号')
-        .onClick(() => { this.onBack(); })
-
-        Text('通用设置')
-          .fontSize(TITLE_SHEET)
-          .fontWeight(WEIGHT_BOLD)
-          .fontColor(this.palette().textPrimary)
-          .layoutWeight(1)
-      }
-      .width('100%')
-      .padding({ left: SPACE_SM, right: SPACE_LG })
-      .alignItems(VerticalAlign.Center)
-
-      Scroll(this.settingsScroller) {
-        Column({ space: CARD_GAP }) {
-          if (this.formMode.length > 0) {
-            Column() {
-              this.transferForm()
-            }
-            .width('100%')
-            .clip(true)
-            .transition(dropdownExpandTransition())
-          } else {
-            this.backupRow()
+    Scroll(this.settingsScroller) {
+      Column({ space: CARD_GAP }) {
+        if (this.formMode.length > 0) {
+          Column() {
+            this.transferForm()
           }
-          PillFadeCard({ isDark: this.isDark })
-          ListenerPortCard({ isDark: this.isDark })
-          this.additionalSettings()
-          // 本地诊断日志: collapsed by default, on-demand sanitized events.
-          this.diagnosticsCard()
+          .width('100%')
+          .clip(true)
+          .transition(dropdownExpandTransition())
+        } else {
+          this.backupRow()
         }
-        .width('100%')
+        PillFadeCard({ isDark: this.isDark })
+        ListenerPortCard({ isDark: this.isDark })
+        this.additionalSettings()
+        // 本地诊断日志: collapsed by default, on-demand sanitized events.
+        this.diagnosticsCard()
       }
-      .layoutWeight(1)
       .width('100%')
-      .padding({ left: SPACE_LG, right: SPACE_LG, bottom: SPACE_MD })
-      .align(Alignment.Top)
-      .scrollBar(BarState.Off)
     }
     .width('100%')
     .height('100%')
-    .backgroundColor(this.palette().bgPage)
+    .padding({ left: SPACE_LG, right: SPACE_LG, bottom: SPACE_MD })
+    .align(Alignment.Top)
+    .scrollBar(BarState.Off)
+    .nestedScroll({
+      scrollForward: NestedScrollMode.PARENT_FIRST,
+      scrollBackward: NestedScrollMode.SELF_FIRST
+    })
   }
 }

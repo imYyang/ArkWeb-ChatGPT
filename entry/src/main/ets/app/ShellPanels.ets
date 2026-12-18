@@ -37,6 +37,7 @@ import { isOAuthPopupTarget } from './CoordinatorHelpers';
 /** Account tab host: profile list, isolation audit, switch progress. */
 @Component
 export struct AccountTabHost {
+  onOpenGeneralSettings: () => void = (): void => {};
   @Prop surfaceWidthVp: number = 400;
   @Prop ui: AppUiSnapshot = buildDefaultAppUiSnapshot();
   @Prop isDark: boolean = false;
@@ -50,6 +51,7 @@ export struct AccountTabHost {
 
   build() {
     AccountTabView({
+      onOpenGeneralSettings: (): void => { this.onOpenGeneralSettings(); },
       surfaceWidthVp: this.surfaceWidthVp,
       profiles: this.ui.profiles,
       activeProfileId: this.ui.activeProfile.id,
@@ -310,6 +312,7 @@ export struct ControlHubModalHost {
   };
   onClose: () => void = (): void => {
   };
+  onOpenGeneralSettings: () => void = (): void => {};
   onEditFingerprint: (profileId: string) => void = (profileId: string): void => {
   };
   onManageSubscriptions: (vless?: boolean) => void = (): void => {
@@ -361,6 +364,7 @@ export struct ControlHubModalHost {
   @Builder
   private renderAccountsTab() {
     AccountTabHost({
+      onOpenGeneralSettings: (): void => { this.onOpenGeneralSettings(); },
       surfaceWidthVp: this.surfaceWidthVp,
       ui: this.accountsUi,
       isDark: this.isDark,

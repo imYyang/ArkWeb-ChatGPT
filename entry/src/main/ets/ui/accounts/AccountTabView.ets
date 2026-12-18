@@ -48,7 +48,6 @@ import {
   WEIGHT_MEDIUM,
   WEIGHT_SEMI
 } from '../theme/DesignTokens';
-import { CAPSULE_SETTINGS_OPEN_KEY, CapsuleBackupPanel, capsuleSettingsTransition } from '../hub/CapsuleBackupPanel';
 import { AccountCard } from './AccountCard';
 import { CONTROL_MATERIAL } from '../theme/Immersive';
 
@@ -125,7 +124,7 @@ export struct AccountTabView {
   @Prop profiles: Array<MuseAccountProfile> = [];
   /** Currently active profile id. */
   @Prop activeProfileId: string = '';
-  @StorageLink(CAPSULE_SETTINGS_OPEN_KEY) private generalSettingsOpen: boolean = false;
+  onOpenGeneralSettings: () => void = (): void => {};
   /** Live isolation audit snapshot. */
   @Prop auditState: IsolationAuditState = defaultAuditState();
   /** Live profile-switch progress (visible during switching stages). */
@@ -197,7 +196,6 @@ export struct AccountTabView {
   aboutToDisappear(): void {
     this.disposed = true;
     this.lifecycleEpoch++;
-    this.setGeneralSettingsOpen(false);
     this.setRenamingProfileId('');
     this.setRenameDraftText('');
     this.scrollBooster.dispose();
@@ -228,13 +226,6 @@ export struct AccountTabView {
     if (this.confirmTimer !== -1) {
       clearTimeout(this.confirmTimer);
       this.confirmTimer = -1;
-    }
-  }
-
-  /** Equality-guarded rendered state writes (no redundant repaint churn). */
-  private setGeneralSettingsOpen(value: boolean): void {
-    if (this.generalSettingsOpen !== value) {
-      this.generalSettingsOpen = value;
     }
   }
 
@@ -625,7 +616,7 @@ export struct AccountTabView {
           this.dispatchAccountIntent('__incognito__', (): void => { this.onOpenIncognito(); });
         })
       this.accountAction($r('sys.symbol.gearshape'), '通用设置', this.palette().textPrimary,
-        '打开通用设置', (): void => { this.setGeneralSettingsOpen(true); })
+        '打开通用设置', (): void => { this.onOpenGeneralSettings(); })
     }
     .width('100%')
     .height('100%')
@@ -705,8 +696,7 @@ export struct AccountTabView {
     .alignItems(HorizontalAlign.Start)
   }
 
-  @Builder
-  private accountList() {
+  build() {
     // A single tab hosts three independent actions on the native floating backplate.
     Tabs({ barPosition: BarPosition.End }) {
       TabContent() {
@@ -822,27 +812,6 @@ export struct AccountTabView {
     .height('100%')
   }
 
-  build() {
-    Stack({ alignContent: Alignment.TopStart }) {
-      Column() {
-        this.accountList()
-      }
-      .width('100%')
-      .height('100%')
-      .accessibilityLevel(this.generalSettingsOpen ? 'no-hide-descendants' : 'auto')
-      .hitTestBehavior(this.generalSettingsOpen ? HitTestMode.None : HitTestMode.Default)
-      if (this.generalSettingsOpen) {
-        CapsuleBackupPanel({
-          isDark: this.isDark,
-          onBack: (): void => { this.setGeneralSettingsOpen(false); }
-        })
-        .transition(capsuleSettingsTransition())
-      }
-    }
-    .width('100%')
-    .height('100%')
-    .clip(true)
-  }
 }
 
 /** Fallback audit state used only before the host supplies one. */
