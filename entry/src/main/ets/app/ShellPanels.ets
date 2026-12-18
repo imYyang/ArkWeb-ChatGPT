@@ -396,6 +396,11 @@ export struct ControlHubModalHost {
     })
   }
 
+  @Builder
+  private renderSettingsTab() {
+    CapsuleBackupPanel({ isDark: this.isDark })
+  }
+
   build() {
     ControlHubSheet({
       activeProfile: this.ui.activeProfile,
@@ -440,7 +445,7 @@ export struct ControlHubModalHost {
         this.renderAdvancedTab();
       },
       settingsTabBuilder: (): void => {
-        CapsuleBackupPanel({ isDark: this.isDark })
+        this.renderSettingsTab();
       }
     })
   }
