@@ -856,6 +856,19 @@ function rewriteChainGroupBlock(block: Array<string>, selection: string): Array<
   return rebuilt;
 }
 
+/** Keep Chrome's hybrid key share for REALITY, including already saved VLESS links. */
+function withRealityKeyShare(lines: Array<string>): Array<string> {
+  const header: number = lines.findIndex((line: string): boolean => line.trim() === 'reality-opts:');
+  if (header < 0 || yamlScalarOf(lines, 'client-fingerprint') !== 'chrome' ||
+    yamlScalarOf(lines, 'support-x25519mlkem768').length > 0) {
+    return lines;
+  }
+  const result: Array<string> = lines.slice();
+  const indent: string = ' '.repeat(leadingSpacesOf(lines[header]) + 2);
+  result.splice(header + 1, 0, indent + 'support-x25519mlkem768: true');
+  return result;
+}
+
 /** Emit one normalized block with a uniform prefix (relative indents kept). */
 function emitBlock(block: Array<string>, prefix: string, out: Array<string>): void {
   for (let i = 0; i < block.length; i++) {
@@ -1268,7 +1281,8 @@ export class ConfigBuilder {
     // ---------- proxies ----------
     L.push('proxies:');
     for (let i = 0; i < nodes.length; i++) {
-      emitBlock(sanitizeDanglingDialerProxy(nodes[i].lines, dialerTargets), '  ', L);
+      const lines: Array<string> = sanitizeDanglingDialerProxy(nodes[i].lines, dialerTargets);
+      emitBlock(nodes[i].type === 'vless' ? withRealityKeyShare(lines) : lines, '  ', L);
     }
     // Chained mode: transit + landing blocks come pre-rendered from Phase 1D.
     if (chainActive && chain !== undefined) {
