@@ -890,8 +890,24 @@ function buildVmessProxy(uri: string): Array<string> {
   return lines;
 }
 
-/** Build a VLESS proxy block from a `vless://uuid@host:port?...` URI. */
-function buildVlessProxy(uri: string): Array<string> {
+/** Use the decoded node label or its server address. */
+export function vlessNodeName(link: string): string {
+  if (!link.toLowerCase().startsWith('vless://')) {
+    return '';
+  }
+  const parsed: ParsedProxyUri = parseProxyUri(link.substring('vless://'.length));
+  return parsed.ok ? uriDisplayName(parsed) : '';
+}
+
+export function vlessNodeYaml(link: string, name: string): string {
+  if (!link.toLowerCase().startsWith('vless://')) {
+    return '';
+  }
+  const block: Array<string> = buildVlessProxy(link.substring('vless://'.length), name);
+  return block.length > 0 ? 'proxies:\n' + block.join('\n') : '';
+}
+
+function buildVlessProxy(uri: string, name: string = ''): Array<string> {
   const lines: Array<string> = [];
   const parsed: ParsedProxyUri = parseProxyUri(uri);
   if (!parsed.ok || parsed.userInfo.length === 0 ||
@@ -901,7 +917,7 @@ function buildVlessProxy(uri: string): Array<string> {
   const query: UriQuery = parseUriQuery(parsed.query);
   const security: string = queryValue(query, 'security').toLowerCase();
   const network: string = queryValue(query, 'type').toLowerCase();
-  lines.push('- name: ' + q(uriDisplayName(parsed)));
+  lines.push('- name: ' + q(name.length > 0 ? name : uriDisplayName(parsed)));
   lines.push('  type: vless');
   lines.push('  server: ' + q(parsed.host));
   lines.push('  port: ' + parsed.port.toString());
@@ -922,6 +938,15 @@ function buildVlessProxy(uri: string): Array<string> {
     appendWsOpts(lines, queryValue(query, 'path'), queryValue(query, 'host'));
   } else if (network.length > 0 && network !== 'tcp') {
     lines.push('  network: ' + network);
+  }
+  const fingerprint: string = queryValue(query, 'fp');
+  if (fingerprint.length > 0) {
+    lines.push('  client-fingerprint: ' + q(fingerprint));
+  }
+  if (security === 'reality') {
+    lines.push('  reality-opts:');
+    lines.push('    public-key: ' + q(queryValue(query, 'pbk')));
+    lines.push('    short-id: ' + q(queryValue(query, 'sid')));
   }
   const flow: string = queryValue(query, 'flow');
   if (flow.length > 0) {

@@ -388,7 +388,7 @@ export struct ProxyTabView {
   onAutomationOverrideToggle: (enabled: boolean) => void = () => {};
   onAutomationRunOnce: () => void = () => {};
   /** Host-owned subscription manager sheet (Index.ets / SubscriptionSheetHost). */
-  onManageSubscriptions: () => void = () => {};
+  onManageSubscriptions: (vless?: boolean) => void = () => {};
 
   // ---- local state --------------------------------------------------------
   /** 自动切换 expanded? Collapsed by default (one calm line). */
@@ -562,6 +562,10 @@ export struct ProxyTabView {
         .textOverflow({ overflow: TextOverflow.Ellipsis })
         .layoutWeight(1)
       Row({ space: 6 }) {
+        GhostButton({
+          label: '＋ VLESS',
+          onButtonClick: () => this.onManageSubscriptions(true)
+        })
         GhostButton({
           label: '订阅',
           onButtonClick: () => {

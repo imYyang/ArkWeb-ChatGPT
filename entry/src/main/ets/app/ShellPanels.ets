@@ -93,7 +93,7 @@ export struct ProxyTabHost {
   @Prop ui: AppUiSnapshot = buildDefaultAppUiSnapshot();
   @Prop isDark: boolean = false;
   coordinator: AppCoordinator | null = null;
-  onManageSubscriptions: () => void = (): void => {
+  onManageSubscriptions: (vless?: boolean) => void = (): void => {
   };
 
   build() {
@@ -176,8 +176,8 @@ export struct ProxyTabHost {
       onAutomationRunOnce: (): void => {
         this.coordinator?.runAutomationNow();
       },
-      onManageSubscriptions: (): void => {
-        this.onManageSubscriptions();
+      onManageSubscriptions: (vless: boolean = false): void => {
+        this.onManageSubscriptions(vless);
       }
     })
   }
@@ -310,7 +310,7 @@ export struct ControlHubModalHost {
   };
   onEditFingerprint: (profileId: string) => void = (profileId: string): void => {
   };
-  onManageSubscriptions: () => void = (): void => {
+  onManageSubscriptions: (vless?: boolean) => void = (): void => {
   };
 
   @State private ui: AppUiSnapshot = buildDefaultAppUiSnapshot();
@@ -380,8 +380,8 @@ export struct ControlHubModalHost {
       ui: this.proxyUi,
       isDark: this.isDark,
       coordinator: this.coordinator,
-      onManageSubscriptions: (): void => {
-        this.onManageSubscriptions();
+      onManageSubscriptions: (vless: boolean = false): void => {
+        this.onManageSubscriptions(vless);
       }
     })
   }
@@ -535,6 +535,7 @@ export struct FingerprintSheetHost {
 /** Multi-subscription manager sheet host. */
 @Component
 export struct SubscriptionSheetHost {
+  @Prop vless: boolean = false;
   @State private ui: AppUiSnapshot = buildDefaultAppUiSnapshot();
   coordinator: AppCoordinator | null = null;
   onClose: () => void = (): void => {
@@ -560,6 +561,7 @@ export struct SubscriptionSheetHost {
 
   build() {
     SubscriptionSheet({
+      vless: this.vless,
       subscriptions: this.ui.subscriptions,
       activeSubscriptionId: this.ui.proxySnapshot.activeSubscriptionId,
       // CHAINED (live or saved) = pool membership sheet; otherwise a strict
@@ -583,7 +585,7 @@ export struct SubscriptionSheetHost {
       onAddSubscription: (name: string, url: string, pastePayload: string): Promise<string> => {
         return this.coordinator !== null
           ? this.coordinator.addSubscription(name, url.length > 0 ? url : pastePayload,
-            url.length === 0)
+            url.length === 0, this.vless)
           : Promise.resolve('服务未初始化');
       },
       onClose: (): void => {

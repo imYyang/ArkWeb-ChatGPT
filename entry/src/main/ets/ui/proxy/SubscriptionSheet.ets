@@ -19,6 +19,7 @@
  */
 
 import { curves } from '@kit.ArkUI';
+import { vlessNodeName, vlessNodeYaml } from '../../proxy/subscription/SubscriptionLoader';
 import {
   SubscriptionRecord
 } from '../../contracts/ProxyContracts';
@@ -131,6 +132,7 @@ export function sanitizeSubscriptionErrorText(raw: string): string {
 
 @Component
 export struct SubscriptionSheet {
+  @Prop vless: boolean = false;
   // ---- data ---------------------------------------------------------------
   @Prop @Watch('onSubscriptionsChanged') subscriptions: Array<SubscriptionRecord> = [];
   @Prop @Watch('onActiveSubscriptionChanged') activeSubscriptionId: string = '';
@@ -382,12 +384,18 @@ export struct SubscriptionSheet {
     const name: string = this.inputName.trim();
     this.setErrorText('');
     if (name.length === 0) {
-      this.setErrorText('请先填写订阅名称');
+      this.setErrorText(this.vless ? '请粘贴有效的 VLESS 链接并填写节点名称' : '请先填写订阅名称');
       return;
     }
     let url: string = '';
     let payload: string = '';
-    if (this.addSource === AddSourceKind.URL) {
+    if (this.vless) {
+      payload = vlessNodeYaml(this.inputPaste.trim(), name);
+      if (payload.length === 0) {
+        this.setErrorText('请粘贴有效的 vless:// 链接');
+        return;
+      }
+    } else if (this.addSource === AddSourceKind.URL) {
       url = this.inputUrl.trim();
       if (url.length === 0) {
         this.setErrorText('请粘贴订阅链接');
@@ -414,6 +422,8 @@ export struct SubscriptionSheet {
       }
       if (err.length > 0) {
         this.setErrorText(sanitizeSubscriptionErrorText(err));
+      } else if (this.vless) {
+        this.onClose();
       } else {
         if (this.inputName.length > 0) {
           this.inputName = '';
@@ -833,7 +843,7 @@ export struct SubscriptionSheet {
     Column() {
       // Header
       Row() {
-        Text('管理订阅')
+        Text(this.vless ? '添加 VLESS 代理' : '管理订阅')
           .fontSize(TITLE_SHEET)
           .fontWeight(WEIGHT_BOLD)
           .fontColor(ProxyUiColors.text(this.darkMode))
@@ -849,7 +859,7 @@ export struct SubscriptionSheet {
           .padding(COMPACT_INSETS)
           .responseRegion({ x: 0, y: -2, width: '100%', height: 36 })
           .clickEffect({ level: ClickEffectLevel.LIGHT, scale: 0.96 })
-          .accessibilityText('关闭订阅管理')
+          .accessibilityText(this.vless ? '关闭添加代理' : '关闭订阅管理')
           .onClick(() => this.onClose())
       }
       .width('100%')
@@ -857,67 +867,83 @@ export struct SubscriptionSheet {
 
       Scroll() {
         Column({ space: CARD_GAP }) {
-          // Saved subscriptions — one left-aligned elevated card.
-          Column({ space: CARD_GAP }) {
-            Text(this.subscriptions.length > 0 ? this.headerSummaryText()
-              : EMPTY_SUBSCRIPTION_HEADER)
-              .fontSize(TITLE_SECTION)
-              .fontWeight(WEIGHT_SEMI)
-              .minFontSize(TITLE_ROW)
-              .maxFontSize(TITLE_SECTION)
-              .fontColor(ProxyUiColors.text(this.darkMode))
-              .maxLines(1)
-              .textOverflow({ overflow: TextOverflow.Ellipsis })
-              .width('100%')
-              .accessibilityText(this.subscriptions.length > 0
-                ? this.headerSummaryText() : EMPTY_SUBSCRIPTION_HEADER)
+          if (!this.vless) {
+            // Saved subscriptions — one left-aligned elevated card.
+            Column({ space: CARD_GAP }) {
+              Text(this.subscriptions.length > 0 ? this.headerSummaryText()
+                : EMPTY_SUBSCRIPTION_HEADER)
+                .fontSize(TITLE_SECTION)
+                .fontWeight(WEIGHT_SEMI)
+                .minFontSize(TITLE_ROW)
+                .maxFontSize(TITLE_SECTION)
+                .fontColor(ProxyUiColors.text(this.darkMode))
+                .maxLines(1)
+                .textOverflow({ overflow: TextOverflow.Ellipsis })
+                .width('100%')
+                .accessibilityText(this.subscriptions.length > 0
+                  ? this.headerSummaryText() : EMPTY_SUBSCRIPTION_HEADER)
 
-            if (this.subscriptions.length === 0) {
-              Text('暂无订阅')
-                .fontSize(BODY)
-                .fontWeight(WEIGHT_REGULAR)
-                .fontColor(ProxyUiColors.textTertiary(this.darkMode))
-            } else {
-              ForEach(this.subscriptions, (record: SubscriptionRecord) => {
-                this.subscriptionCard(record)
-              }, (record: SubscriptionRecord) => this.cardKey(record))
+              if (this.subscriptions.length === 0) {
+                Text('暂无订阅')
+                  .fontSize(BODY)
+                  .fontWeight(WEIGHT_REGULAR)
+                  .fontColor(ProxyUiColors.textTertiary(this.darkMode))
+              } else {
+                ForEach(this.subscriptions, (record: SubscriptionRecord) => {
+                  this.subscriptionCard(record)
+                }, (record: SubscriptionRecord) => this.cardKey(record))
+              }
             }
+            .width('100%')
+            .padding({ left: SPACE_SM, right: SPACE_SM, top: CARD_PADDING, bottom: CARD_PADDING })
+            .backgroundColor(ProxyUiColors.card(this.darkMode))
+            .border({ width: CARD_BORDER, color: ProxyUiColors.divider(this.darkMode) })
+            .borderRadius(CARD_RADIUS)
+            .alignItems(HorizontalAlign.Start)
           }
-          .width('100%')
-          .padding({ left: SPACE_SM, right: SPACE_SM, top: CARD_PADDING, bottom: CARD_PADDING })
-          .backgroundColor(ProxyUiColors.card(this.darkMode))
-          .border({ width: CARD_BORDER, color: ProxyUiColors.divider(this.darkMode) })
-          .borderRadius(CARD_RADIUS)
-          .alignItems(HorizontalAlign.Start)
 
           // Add form — matching left-aligned elevated card.
           Column({ space: 8 }) {
-            Text('添加订阅')
+            Text(this.vless ? 'VLESS 链接' : '添加订阅')
               .fontSize(TITLE_SECTION)
               .fontWeight(WEIGHT_SEMI)
               .fontColor(ProxyUiColors.text(this.darkMode))
               .maxLines(1)
+            if (!this.vless) {
 
-            // Full-width neutral segmented source selector (never a floating
-            // pair of chips): solid brand blue stays reserved for the CTA.
-            SegmentedBar({
-              options: SUBSCRIPTION_SOURCE_SEGMENTS,
-              selectedValue: this.addSource,
-              barHeight: SEGMENT_BAR_HEIGHT,
-              segmentFontSize: BUTTON_COMPACT,
-              onSelect: (value: string) => {
-                const nextSource: AddSourceKind = value === AddSourceKind.PASTE
-                  ? AddSourceKind.PASTE : AddSourceKind.URL;
-                if (this.addSource !== nextSource) {
-                  this.animateGuarded(DROPDOWN_ANIM_MS, (): void => {
-                    this.addSource = nextSource;
-                  });
+              // Full-width neutral segmented source selector (never a floating
+              // pair of chips): solid brand blue stays reserved for the CTA.
+              SegmentedBar({
+                options: SUBSCRIPTION_SOURCE_SEGMENTS,
+                selectedValue: this.addSource,
+                barHeight: SEGMENT_BAR_HEIGHT,
+                segmentFontSize: BUTTON_COMPACT,
+                onSelect: (value: string) => {
+                  const nextSource: AddSourceKind = value === AddSourceKind.PASTE
+                    ? AddSourceKind.PASTE : AddSourceKind.URL;
+                  if (this.addSource !== nextSource) {
+                    this.animateGuarded(DROPDOWN_ANIM_MS, (): void => {
+                      this.addSource = nextSource;
+                    });
+                  }
+                  this.setErrorText('');
                 }
-                this.setErrorText('');
-              }
-            })
+              })
+            } else {
+              TextArea({ placeholder: '粘贴 vless:// 链接', text: this.inputPaste })
+                .height(112)
+                .fontSize(BODY)
+                .backgroundColor(ProxyUiColors.field(this.darkMode))
+                .fontColor(ProxyUiColors.text(this.darkMode))
+                .borderRadius(CONTROL_RADIUS)
+                .onChange((value: string) => {
+                  this.inputPaste = value;
+                  this.inputName = vlessNodeName(value.trim());
+                  this.setErrorText('');
+                })
+            }
 
-            TextInput({ placeholder: '订阅名称', text: this.inputName })
+            TextInput({ placeholder: this.vless ? '节点名称' : '订阅名称', text: this.inputName })
               .fontSize(BODY)
               .fontWeight(WEIGHT_REGULAR)
               .backgroundColor(ProxyUiColors.field(this.darkMode))
@@ -928,14 +954,14 @@ export struct SubscriptionSheet {
               .padding({ left: SPACE_MD, right: SPACE_MD })
               .placeholderFont(FIELD_PLACEHOLDER)
               .placeholderColor(ProxyUiColors.textTertiary(this.darkMode))
-              .accessibilityText('订阅名称输入框')
+              .accessibilityText(this.vless ? '节点名称输入框' : '订阅名称输入框')
               .onChange((value: string) => {
                 if (this.inputName !== value) {
                   this.inputName = value;
                 }
               })
 
-            if (this.addSource === AddSourceKind.URL) {
+            if (!this.vless && this.addSource === AddSourceKind.URL) {
               TextInput({ placeholder: 'Clash 订阅链接 (https://…)', text: this.inputUrl })
                 .fontSize(BODY)
                 .fontWeight(WEIGHT_REGULAR)
@@ -955,7 +981,7 @@ export struct SubscriptionSheet {
                 })
                 .clip(true)
                 .transition(dropdownExpandTransition())
-            } else {
+            } else if (!this.vless) {
               TextArea({ placeholder: '粘贴 Clash YAML / Base64 / 节点 URI', text: this.inputPaste })
                 .fontSize(BODY)
                 .fontWeight(WEIGHT_REGULAR)
@@ -999,7 +1025,8 @@ export struct SubscriptionSheet {
             }
 
             PrimaryButton({
-              label: this.submitting ? '添加中…' : '添加订阅',
+              label: this.submitting ? '添加中…' : (this.vless
+                ? (this.isChainedMode ? '保存到节点列表' : '保存并切换到此订阅') : '添加订阅'),
               isEnabled: !this.submitting,
               onButtonClick: () => this.validateAndSubmit()
             })

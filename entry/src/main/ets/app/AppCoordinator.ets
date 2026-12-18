@@ -4557,7 +4557,7 @@ export class AppCoordinator {
    * kernel is unavailable — requiring a dlopen here only blocked saving a
    * subscription the user already had in hand.
    */
-  async addSubscription(name: string, urlOrRaw: string, isRaw: boolean): Promise<string> {
+  async addSubscription(name: string, urlOrRaw: string, isRaw: boolean, vless: boolean = false): Promise<string> {
     const subs: Subscriptions | null = this.subs;
     if (subs === null) {
       return '服务未初始化';
@@ -4578,11 +4578,18 @@ export class AppCoordinator {
       this.toast('添加订阅失败：' + error);
       return error;
     }
+    if (vless && result.record !== undefined) {
+      if (this.proxySnapshot.mode !== ProxyMode.CHAINED && !this.chainConfig.enabled) {
+        await this.activateSubscription(result.record.id);
+        return '';
+      }
+      await subs.getEnabledPooledData();
+    }
     await subs.getActiveData();
     this.refreshProxyData();
     this.notifyPoolChangedSafe();
     this.refreshProxyData();
-    this.toast('订阅已添加');
+    this.toast(vless ? 'VLESS 节点已添加' : '订阅已添加');
     this.publish();
     return '';
   }

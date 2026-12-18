@@ -619,6 +619,7 @@ struct WebComponent {
   @State fpProfileId: string = '';
   /** 订阅管理半模态。 */
   @State subVisible: boolean = false;
+  @State private vlessForm: boolean = false;
   /** 网页加载状态投影（hub 头部前进/后退按钮 + 指纹自检页顶栏用）。 */
   @State webLoadState: WebLoadState = buildEmptyWebLoadState();
   /** 进程共享 coordinator：EntryAbility.onCreate 已预载，这里只 join。 */
@@ -3558,7 +3559,10 @@ struct WebComponent {
         this.fpProfileId = profileId;
         this.fpVisible = true;
       },
-      onManageSubscriptions: (): void => { this.subVisible = true; }
+      onManageSubscriptions: (vless: boolean = false): void => {
+        this.vlessForm = vless;
+        this.subVisible = true;
+      }
     })
     .height('100%')
     .padding({ bottom: this.hubKeyboardInset() })
@@ -3598,6 +3602,7 @@ struct WebComponent {
   @Builder
   private subscriptionSheetBuilder() {
     SubscriptionSheetHost({
+      vless: this.vlessForm,
       coordinator: this.coordinator,
       onClose: (): void => { this.subVisible = false; }
     })
