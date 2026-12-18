@@ -7201,9 +7201,13 @@ export class ProxyManagerImpl implements IProxyManager {
       }), deadline);
       if (response === null) { return -1; }
       const code: number = response.responseCode;
-      return code >= 200 && code < 500 && code !== 407 && code !== 408 && code !== 429
-        ? Math.max(1, Date.now() - started) : -1;
+      if (code >= 200 && code < 500 && code !== 407 && code !== 408 && code !== 429) {
+        return Math.max(1, Date.now() - started);
+      }
+      this.exitDelayError = '通过代理访问 ChatGPT 时收到 HTTP ' + code.toString();
+      return -1;
     } catch (err) {
+      this.exitDelayError = '通过代理访问 ChatGPT 失败：' + redactSensitiveText(this.errText(err));
       return -1;
     } finally {
       request.destroy();
@@ -7861,6 +7865,20 @@ export class ProxyManagerImpl implements IProxyManager {
       this.applyStickyTopologyIfChanged(plan.candidates);
       this.stickyTargetGroup = plan.targetGroup;
       if (initial) { this.observeRememberedRoute(plan); }
+      // A single VLESS exit needs a verified web route, with no RTT ranking.
+      if (initial && this.mode === ProxyMode.STANDARD && plan.candidates.length === 1) {
+        const nodes: Array<ProxyNode> = this.getLoadedNodes();
+        const name: string = plan.candidates[0];
+        if (nodes.length === 1 && nodes[0].type === 'vless' && nodes[0].name === name) {
+          const proof: number = await this.selectVerifiedRoute(plan.targetGroup, name, generation, epoch, id);
+          if (!current() || this.snapshot.activeNode !== expectedActive || proof <= 0) { return false; }
+          this.stickyHealth.observeActive(name, this.tierForName(name));
+          this.updateActiveSnapshot(name, 0);
+          this.clearSelectionErrors();
+          this.persistStickyState(true);
+          return true;
+        }
+      }
       // P2-18: an explicit pending tap (idle node row / ERROR-tap recovery)
       // must be re-verified on boot and, when it answers, become the initial
       // selection instead of letting an arbitrary race winner override it.
