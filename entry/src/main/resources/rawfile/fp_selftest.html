@@ -71,10 +71,25 @@
     overflow-x: auto;
   }
   .badge { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 11px; border: 1px solid var(--line); color: var(--muted); }
-  /* ArkUI presents the text report; keep the original media output in this document. */
+  /* ArkUI owns the media cards. Only the original output is painted over their content areas. */
+  body.native-media { height: 100vh; padding: 0; background: transparent; overflow: hidden; }
+  .native-media .wrap {
+    display: grid;
+    grid-template-rows: 5fr 3fr 3fr;
+    gap: 10px;
+    height: 100%;
+    max-width: none;
+    padding-bottom: 10px;
+  }
   .native-media .wrap > :not(#card-canvas):not(#card-audio):not(#card-rects) { display: none; }
-  .native-media .card { border-radius: 18px; padding: 16px; }
-  .native-media .card h2 { font-size: 16px; text-transform: none; color: var(--text); }
+  .native-media .card {
+    min-width: 0; min-height: 0;
+    display: flex; flex-direction: column; justify-content: flex-end;
+    background: transparent; border: 0; margin: 0; padding: 0 16px 12px;
+  }
+  .native-media .card h2, .native-media .row { display: none; }
+  .native-media canvas { align-self: center; margin: 0; background: white; }
+  .native-media pre { line-height: 20px; margin-top: 8px; }
 </style>
 </head>
 <body>

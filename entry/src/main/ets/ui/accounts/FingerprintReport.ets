@@ -1,7 +1,56 @@
 import { getPalette, Palette, CARD_GAP, SPACE_LG, SPACE_MD, SPACE_SM, WEIGHT_MEDIUM,
   WEIGHT_SEMI, BODY, TITLE_ROW, TITLE_SECTION, RADIUS_LG } from '../theme/DesignTokens';
+import { BuilderNode, FrameNode, NodeController, UIContext } from '@kit.ArkUI';
 import { webview } from '@kit.ArkWeb';
+import { SHEET_MATERIAL } from '../theme/Immersive';
 import { isFingerprintSelfTestUrl } from '../hub/ControlHubSheet';
+
+const MEDIA_HEIGHT: number = 396;
+
+interface ReportWebOptions {
+  controller: webview.WebviewController;
+  profileScripts: Array<ScriptItem>;
+  userAgent: string;
+  onReady: () => void;
+}
+
+@Builder
+function reportWeb(options: ReportWebOptions) {
+  Web({ src: '', controller: options.controller, renderMode: RenderMode.SYNC_RENDER })
+    .width('100%')
+    .height(MEDIA_HEIGHT)
+    .backgroundColor(Color.Transparent)
+    .javaScriptAccess(true)
+    .darkMode(WebDarkMode.Auto)
+    .runJavaScriptOnDocumentStart(options.profileScripts)
+    .onControllerAttached((): void => {
+      options.controller.setCustomUserAgent(options.userAgent);
+      options.controller.onActive();
+      options.controller.loadUrl('resource://rawfile/fp_selftest.html');
+    })
+    .onPageEnd((event: OnPageEndEvent): void => {
+      if (isFingerprintSelfTestUrl(event.url)) { options.onReady(); }
+    })
+}
+
+// Prepare the report once and attach its original output surface to the media sheet.
+class ReportWebNode extends NodeController {
+  private root: BuilderNode<[ReportWebOptions]> | null = null;
+
+  prepare(context: UIContext, options: ReportWebOptions): void {
+    this.root = new BuilderNode<[ReportWebOptions]>(context);
+    this.root.build(wrapBuilder(reportWeb), options);
+  }
+
+  makeNode(context: UIContext): FrameNode | null {
+    return this.root?.getFrameNode() ?? null;
+  }
+
+  dispose(): void {
+    this.root?.dispose();
+    this.root = null;
+  }
+}
 
 interface ReportField {
   label: string;
@@ -50,6 +99,16 @@ export struct FingerprintReport {
   @State private sections: Array<FingerprintSection> = [];
   private controller: webview.WebviewController = new webview.WebviewController();
   private reportPort?: webview.WebMessagePort;
+  private webNode: ReportWebNode = new ReportWebNode();
+
+  aboutToAppear(): void {
+    this.webNode.prepare(this.getUIContext(), {
+      controller: this.controller,
+      profileScripts: this.profileScripts,
+      userAgent: this.userAgent,
+      onReady: (): void => { this.connectReport(); }
+    });
+  }
 
   private connectReport(): void {
     const ports: Array<webview.WebMessagePort> = this.controller.createWebMessagePorts();
@@ -65,6 +124,7 @@ export struct FingerprintReport {
 
   aboutToDisappear(): void {
     this.reportPort?.close();
+    this.webNode.dispose();
   }
 
   private palette(): Palette {
@@ -181,71 +241,105 @@ export struct FingerprintReport {
     .onClick((): void => { this.showMedia = true; })
   }
 
-  build() {
-    Stack({ alignContent: Alignment.TopStart }) {
-      // Keep one local Web instance for both the report and the original media output.
-      Column() {
-        if (this.showMedia) {
-          Button('‹ 返回自检', { type: ButtonType.Capsule })
-            .height(40)
-            .fontSize(TITLE_ROW)
-            .fontColor(this.palette().accent)
-            .backgroundColor(this.palette().panelCard)
-            .margin({ left: SPACE_LG, bottom: SPACE_SM })
-            .onClick((): void => { this.showMedia = false; })
-        }
-        Web({ src: '', controller: this.controller })
-          .width('100%')
-          .layoutWeight(1)
-          .javaScriptAccess(true)
-          .darkMode(WebDarkMode.Auto)
-          .runJavaScriptOnDocumentStart(this.profileScripts)
-          .onControllerAttached((): void => {
-            this.controller.setCustomUserAgent(this.userAgent);
-            this.controller.loadUrl('resource://rawfile/fp_selftest.html');
-          })
-          .onPageEnd((event: OnPageEndEvent): void => {
-            if (isFingerprintSelfTestUrl(event.url)) { this.connectReport(); }
-          })
+  @Builder
+  private mediaCard(icon: Resource, title: string, api: string, weight: number) {
+    Column() {
+      Row({ space: SPACE_SM }) {
+        SymbolGlyph(icon)
+          .fontSize(19)
+          .fontColor([this.palette().accent])
+        Text(title)
+          .fontSize(TITLE_SECTION)
+          .fontWeight(WEIGHT_SEMI)
+          .fontColor(this.palette().textPrimary)
+        Blank()
+        Text(api)
+          .fontSize(12)
+          .fontColor(this.palette().textSecondary)
       }
       .width('100%')
-      .height('100%')
-      .alignItems(HorizontalAlign.Start)
-      .opacity(this.showMedia ? 1 : 0)
-      .accessibilityLevel(this.showMedia ? 'auto' : 'no-hide-descendants')
-      .hitTestBehavior(this.showMedia ? HitTestMode.Default : HitTestMode.None)
-
-      List({ space: CARD_GAP }) {
-        if (this.sections.length === 0) {
-          ListItem() {
-            Row({ space: SPACE_MD }) {
-              LoadingProgress().width(22).height(22).color(this.palette().accent)
-              Text('正在读取自检结果…').fontSize(BODY).fontColor(this.palette().textSecondary)
-            }.padding(SPACE_LG)
-          }
-        }
-        ForEach(this.sections, (section: FingerprintSection) => {
-          ListItem() {
-            this.sectionCard(section)
-          }
-        })
-        ListItem() {
-          this.mediaLink()
-        }
-      }
-      .width('100%')
-      .height('100%')
-      .contentStartOffset(SPACE_SM)
-      .contentEndOffset(SPACE_LG)
+      .height(44)
       .padding({ left: SPACE_LG, right: SPACE_LG })
-      .scrollBar(BarState.Auto)
-      .nestedScroll({
-        scrollForward: NestedScrollMode.PARENT_FIRST,
-        scrollBackward: NestedScrollMode.SELF_FIRST
-      })
-      .visibility(this.showMedia ? Visibility.Hidden : Visibility.Visible)
+    }
+    .width('100%')
+    .layoutWeight(weight)
+    .margin({ bottom: CARD_GAP })
+    .backgroundColor(this.palette().panelCard)
+    .border({ width: 0.5, color: this.isDark ? '#22FFFFFF' : '#CEFFFFFF' })
+    .borderRadius(RADIUS_LG)
+  }
+
+  @Builder
+  private mediaSheet() {
+    Scroll() {
+      Stack() {
+        Column() {
+          this.mediaCard($r('sys.symbol.paintbrush'), '画布', 'Canvas 2D', 5)
+          this.mediaCard($r('sys.symbol.waveform'), '音频', 'AudioContext', 3)
+          this.mediaCard($r('sys.symbol.ruler'), '元素布局', 'ClientRects', 3)
+        }
+        .width('100%')
+        .height('100%')
+
+        NodeContainer(this.webNode)
+          .width('100%')
+          .height('100%')
+          .hitTestBehavior(HitTestMode.None)
+      }
+      .width('100%')
+      .height(MEDIA_HEIGHT)
     }
     .width('100%')
     .height('100%')
+    .padding({ left: SPACE_LG, right: SPACE_LG, top: SPACE_SM, bottom: SPACE_MD })
+    .align(Alignment.Top)
+    .scrollBar(BarState.Auto)
+    .nestedScroll({
+      scrollForward: NestedScrollMode.PARENT_FIRST,
+      scrollBackward: NestedScrollMode.SELF_FIRST
+    })
+  }
+
+  build() {
+    List({ space: CARD_GAP }) {
+      if (this.sections.length === 0) {
+        ListItem() {
+          Row({ space: SPACE_MD }) {
+            LoadingProgress().width(22).height(22).color(this.palette().accent)
+            Text('正在读取自检结果…').fontSize(BODY).fontColor(this.palette().textSecondary)
+          }.padding(SPACE_LG)
+        }
+      }
+      ForEach(this.sections, (section: FingerprintSection) => {
+        ListItem() {
+          this.sectionCard(section)
+        }
+      })
+      ListItem() {
+        this.mediaLink()
+      }
+    }
+    .width('100%')
+    .height('100%')
+    .contentStartOffset(SPACE_SM)
+    .contentEndOffset(SPACE_LG)
+    .padding({ left: SPACE_LG, right: SPACE_LG })
+    .scrollBar(BarState.Auto)
+    .nestedScroll({
+      scrollForward: NestedScrollMode.PARENT_FIRST,
+      scrollBackward: NestedScrollMode.SELF_FIRST
+    })
+    .bindSheet($$this.showMedia, this.mediaSheet, {
+      preferType: SheetType.BOTTOM,
+      detents: [SheetSize.MEDIUM, SheetSize.LARGE],
+      scrollSizeMode: ScrollSizeMode.CONTINUOUS,
+      dragBar: true,
+      showClose: true,
+      title: { title: '画布、音频与布局' },
+      enableOutsideInteractive: false,
+      systemMaterial: SHEET_MATERIAL,
+      backgroundColor: SHEET_MATERIAL ? undefined : this.palette().bgPage,
+      onDisappear: (): void => { this.showMedia = false; }
+    })
   }
 }
