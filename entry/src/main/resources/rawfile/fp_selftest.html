@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<title>Muse Fingerprint Self-Test</title>
+<title>指纹与 WebRTC 自检</title>
 <style>
   :root {
     color-scheme: light dark;
@@ -71,11 +71,15 @@
     overflow-x: auto;
   }
   .badge { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 11px; border: 1px solid var(--line); color: var(--muted); }
+  /* ArkUI presents the text report; keep the original media output in this document. */
+  .native-media .wrap > :not(#card-canvas):not(#card-audio):not(#card-rects) { display: none; }
+  .native-media .card { border-radius: 18px; padding: 16px; }
+  .native-media .card h2 { font-size: 16px; text-transform: none; color: var(--text); }
 </style>
 </head>
 <body>
 <div class="wrap">
-  <h1>Muse Fingerprint Self-Test</h1>
+  <h1>指纹与 WebRTC 自检</h1>
   <div class="sub">Live mobile-browser fingerprint signals &middot; mobile-persona check</div>
 
   <div class="card" id="card-ua">
@@ -757,6 +761,54 @@
     setText("v-rtciframe", "error: " + e);
   }
 })();
+</script>
+<script>
+window.addEventListener("message", function (event) {
+  if (event.data !== "fingerprint-report" || !event.ports.length) return;
+  const port = event.ports[0];
+  const sections = [
+    ["webrtc", "WebRTC 泄露检测"],
+    ["ua", "浏览器标识"],
+    ["locale", "语言与时区"],
+    ["hw", "硬件与屏幕"],
+    ["webgl", "WebGL 渲染器"],
+    ["iframe", "内嵌页面一致性"]
+  ].map(function ([id, title]) {
+    const card = document.getElementById("card-" + id);
+    return { id, title, fields: Array.from(card.querySelectorAll('.row [id^="v-"]')) };
+  });
+  const labels = {
+    rtc: "主页面候选地址", rtcsdp: "SDP / 统计信息", rtcctor: "构造器调用",
+    rtccall: "配置方法调用", rtciframe: "内嵌页面", rtcip: "泄露的 IP 地址",
+    ua: "用户代理", mobile: "移动设备", model: "设备型号", platform: "平台",
+    pv: "系统版本", fvl: "浏览器完整版本", lang: "首选语言", langs: "语言列表",
+    tz: "时区", off: "时区偏移", hours: "夏季与冬季时间", hourscheck: "时间与时区",
+    intlctor: "Intl 构造器", dateparts: "日期分量", datestr: "系统时间", localestr: "本地时间",
+    screen: "屏幕尺寸", avail: "可用尺寸", dpr: "设备像素比", cores: "逻辑处理器",
+    mem: "设备内存 (GB)", touch: "触控点上限", wd: "WebDriver",
+    glvendor: "实际厂商", glrender: "实际渲染器", glvendor2: "公开厂商",
+    ifua: "用户代理", iftz: "时区", ifhours: "本地小时", iflang: "语言列表"
+  };
+  function publish() {
+    port.postMessage(JSON.stringify(sections.map(function (section) {
+      return {
+        id: section.id, title: section.title,
+        fields: section.fields.map(function (field) {
+          const key = field.id.slice(2);
+          return { label: labels[key], value: field.textContent, status: field.className };
+        })
+      };
+    })));
+  }
+  const observer = new MutationObserver(publish);
+  sections.forEach(function (section) {
+    section.fields.forEach(function (field) {
+      observer.observe(field, { childList: true, attributeFilter: ["class"] });
+    });
+  });
+  document.body.classList.add("native-media");
+  publish();
+});
 </script>
 </body>
 </html>
