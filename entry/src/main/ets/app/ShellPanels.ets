@@ -37,6 +37,7 @@ import { isOAuthPopupTarget } from './CoordinatorHelpers';
 /** Account tab host: profile list, isolation audit, switch progress. */
 @Component
 export struct AccountTabHost {
+  @Prop surfaceWidthVp: number = 400;
   @Prop ui: AppUiSnapshot = buildDefaultAppUiSnapshot();
   @Prop isDark: boolean = false;
   coordinator: AppCoordinator | null = null;
@@ -49,6 +50,7 @@ export struct AccountTabHost {
 
   build() {
     AccountTabView({
+      surfaceWidthVp: this.surfaceWidthVp,
       profiles: this.ui.profiles,
       activeProfileId: this.ui.activeProfile.id,
       auditState: this.ui.auditState,
@@ -359,6 +361,7 @@ export struct ControlHubModalHost {
   @Builder
   private renderAccountsTab() {
     AccountTabHost({
+      surfaceWidthVp: this.surfaceWidthVp,
       ui: this.accountsUi,
       isDark: this.isDark,
       coordinator: this.coordinator,

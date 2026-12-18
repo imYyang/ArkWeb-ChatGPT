@@ -3,8 +3,8 @@
  *
  * Top-to-bottom order matches what the user expects: the ultra-slim
  * isolation status strip, the live switch-progress banner, the inline rename
- * bar and the compact account card list all scroll at the top; the fixed
- * compact action bar (新建账号 / 无痕浏览 / 通用设置) stays pinned at the
+ * bar and account cards scroll under a floating action bar.
+ * 新建账号 / 无痕浏览 / 通用设置 stay pinned at the
  * bottom within thumb reach. This tab is injected into ControlHubSheet
  * through its accountsTabBuilder slot, so it never leaks into the hub's
  * compile surface.
@@ -50,6 +50,10 @@ import {
 } from '../theme/DesignTokens';
 import { CAPSULE_SETTINGS_OPEN_KEY, CapsuleBackupPanel, capsuleSettingsTransition } from '../hub/CapsuleBackupPanel';
 import { AccountCard } from './AccountCard';
+import { CONTROL_MATERIAL } from '../theme/Immersive';
+
+const ACTION_BAR_HEIGHT: number = 52;
+const ACTION_BAR_BOTTOM: number = 32;
 
 /**
  * Duplicate-intent suppression window for account taps (Iter 51).
@@ -116,6 +120,7 @@ export function accountCardKey(profile: MuseAccountProfile, activeProfileId: str
 
 @Component
 export struct AccountTabView {
+  @Prop surfaceWidthVp: number = 400;
   /** All account profiles. */
   @Prop profiles: Array<MuseAccountProfile> = [];
   /** Currently active profile id. */
@@ -420,25 +425,6 @@ export struct AccountTabView {
     return this.isDark ? '#93C5FD' : this.palette().accent;
   }
 
-  /**
-   * Tonal accent surface behind the primary 新建账号 pill. Matches the hub's
-   * update-accent wash so the two accent surfaces read as one system, and
-   * stays soft enough that the accent ink below clears AA in both modes.
-   */
-  private pillAccentSurface(): string {
-    return this.isDark ? '#1B2A44' : '#EAF1FF';
-  }
-
-  /** Accent ink/icon color: >= 4.5:1 on `pillAccentSurface()` in both modes. */
-  private pillAccentInk(): string {
-    return this.isDark ? '#93C5FD' : this.palette().accent;
-  }
-
-  /** Subtle accent hairline that defines the tonal pill edge. */
-  private pillAccentBorder(): string {
-    return this.isDark ? '#2C4570' : '#C9DCFF';
-  }
-
   private isSwitchInProgress(): boolean {
     return isSwitchStageActive(this.switchProgress.stage);
   }
@@ -603,126 +589,48 @@ export struct AccountTabView {
     .accessibilityText('切换进度 ' + this.switchProgress.message)
   }
 
-  /**
-   * Fixed bottom action bar: 新建账号 (primary) / 无痕浏览 / 通用设置.
-   *
-   * Repeat the radius after the hairline border to keep press feedback clipped.
-   * The 32vp bottom padding keeps the whole bar safely ABOVE the gesture
-   * home indicator ("小白条"), so no pill ever overlaps the system bar.
-   */
+  @Builder
+  private accountAction(icon: Resource, label: string, ink: string, description: string, action: () => void) {
+    Button({ type: ButtonType.Capsule, stateEffect: true }) {
+      Row({ space: 5 }) {
+        SymbolGlyph(icon)
+          .fontSize(16)
+          .fontColor([ink])
+        Text(label)
+          .fontSize(BUTTON_COMPACT)
+          .fontWeight(WEIGHT_MEDIUM)
+          .fontColor(ink)
+          .maxLines(1)
+          .textOverflow({ overflow: TextOverflow.Ellipsis })
+      }
+      .alignItems(VerticalAlign.Center)
+      .justifyContent(FlexAlign.Center)
+    }
+    .layoutWeight(1)
+    .height(44)
+    .padding(0)
+    .backgroundColor(Color.Transparent)
+    .clickEffect({ level: ClickEffectLevel.LIGHT, scale: 0.96 })
+    .onClick(action)
+    .accessibilityText(description)
+  }
+
   @Builder
   private bottomActionBar() {
-    Column() {
-      Divider()
-        .width('100%')
-        .strokeWidth(CARD_BORDER)
-        .color(this.palette().border)
-
-      Row({ space: 8 }) {
-        Button({ type: ButtonType.Normal, stateEffect: true }) {
-          Row({ space: 5 }) {
-            SymbolGlyph($r('sys.symbol.person_badge_plus'))
-              .fontSize(BUTTON_COMPACT)
-              .fontColor([this.pillAccentInk()])
-            Text('新建账号')
-              .fontSize(BUTTON_COMPACT)
-              .fontWeight(WEIGHT_MEDIUM)
-              .fontColor(this.pillAccentInk())
-              .maxLines(1)
-              .textOverflow({ overflow: TextOverflow.Ellipsis })
-          }
-          .alignItems(VerticalAlign.Center)
-          .justifyContent(FlexAlign.Center)
-        }
-        .backgroundColor(this.pillAccentSurface())
-        .layoutWeight(1)
-        .border({ width: CARD_BORDER, color: this.pillAccentBorder(), radius: BUTTON_COMPACT_RADIUS })
-        .clip(true)
-        .height(BUTTON_COMPACT_HEIGHT)
-        .borderRadius(BUTTON_COMPACT_RADIUS)
-        .padding(COMPACT_INSETS)
-        .responseRegion({ x: 0, y: -6, width: '100%', height: 44 })
-        .clickEffect({ level: ClickEffectLevel.LIGHT, scale: 0.96 })
-        .onClick(() => {
-          // NOT routed through dispatchAccountIntent: creating an account is
-          // deliberately allowed on consecutive taps (the same-frame guard
-          // in handleCreateProfile is enough), and the switch-stage guard
-          // inside it already refuses to create on top of a running switch.
-          this.handleCreateProfile();
+    Row() {
+      this.accountAction($r('sys.symbol.person_badge_plus'), '新建账号', this.linkAccent(),
+        '新建独立美区账号', (): void => { this.handleCreateProfile(); })
+      this.accountAction($r('sys.symbol.eye_slash'), '无痕浏览', this.palette().textPrimary,
+        '打开无痕会话', (): void => {
+          this.dispatchAccountIntent('__incognito__', (): void => { this.onOpenIncognito(); });
         })
-        .accessibilityText('新建独立美区账号')
-
-        Button({ type: ButtonType.Normal, stateEffect: true }) {
-          Row({ space: 5 }) {
-            SymbolGlyph($r('sys.symbol.eye_slash'))
-              .fontSize(BUTTON_COMPACT)
-              .fontColor([this.palette().textPrimary])
-            Text('无痕浏览')
-              .fontSize(BUTTON_COMPACT)
-              .fontWeight(WEIGHT_MEDIUM)
-              .fontColor(this.palette().textPrimary)
-              .maxLines(1)
-              .textOverflow({ overflow: TextOverflow.Ellipsis })
-          }
-          .alignItems(VerticalAlign.Center)
-          .justifyContent(FlexAlign.Center)
-        }
-        .backgroundColor(this.palette().bgElevated)
-        .layoutWeight(1)
-        // Same API 26 rule as 新建账号: radius on `.border` + final
-        // `.borderRadius` AFTER `.border`/`.clip`, else corners go sharp.
-        .border({ width: CARD_BORDER, color: this.palette().border, radius: BUTTON_COMPACT_RADIUS })
-        .clip(true)
-        .height(BUTTON_COMPACT_HEIGHT)
-        .borderRadius(BUTTON_COMPACT_RADIUS)
-        .padding(COMPACT_INSETS)
-        .responseRegion({ x: 0, y: -6, width: '100%', height: 44 })
-        .clickEffect({ level: ClickEffectLevel.LIGHT, scale: 0.96 })
-        .onClick(() => {
-          this.dispatchAccountIntent('__incognito__', (): void => {
-            this.onOpenIncognito();
-          });
-        })
-        .accessibilityText('打开无痕会话')
-
-        Button({ type: ButtonType.Normal, stateEffect: true }) {
-          Row({ space: 5 }) {
-            SymbolGlyph($r('sys.symbol.gearshape'))
-              .fontSize(BUTTON_COMPACT)
-              .fontColor([this.palette().textPrimary])
-            Text('通用设置')
-              .fontSize(BUTTON_COMPACT)
-              .fontWeight(WEIGHT_MEDIUM)
-              .fontColor(this.palette().textPrimary)
-              .maxLines(1)
-              .textOverflow({ overflow: TextOverflow.Ellipsis })
-          }
-          .alignItems(VerticalAlign.Center)
-          .justifyContent(FlexAlign.Center)
-        }
-        .backgroundColor(this.palette().bgElevated)
-        .layoutWeight(1)
-        // Same API 26 rule as 新建账号: radius on `.border` + final
-        // `.borderRadius` AFTER `.border`/`.clip`, else corners go sharp.
-        .border({ width: CARD_BORDER, color: this.palette().border, radius: BUTTON_COMPACT_RADIUS })
-        .clip(true)
-        .height(BUTTON_COMPACT_HEIGHT)
-        .borderRadius(BUTTON_COMPACT_RADIUS)
-        .padding(COMPACT_INSETS)
-        .responseRegion({ x: 0, y: -6, width: '100%', height: 44 })
-        .clickEffect({ level: ClickEffectLevel.LIGHT, scale: 0.96 })
-        .onClick(() => {
-          this.setGeneralSettingsOpen(true);
-        })
-        .accessibilityText('打开通用设置')
-      }
-      .width('100%')
-      // Vertical centering keeps every icon/label pair on one optical line.
-      .alignItems(VerticalAlign.Center)
-      // 32vp bottom clearance: the bar sits fully above the home indicator.
-      .padding({ left: SPACE_LG, right: SPACE_LG, top: SPACE_SM, bottom: 32 })
+      this.accountAction($r('sys.symbol.gearshape'), '通用设置', this.palette().textPrimary,
+        '打开通用设置', (): void => { this.setGeneralSettingsOpen(true); })
     }
     .width('100%')
+    .height('100%')
+    .padding({ left: 4, right: 4 })
+    .alignItems(VerticalAlign.Center)
   }
 
   @Builder
@@ -799,6 +707,32 @@ export struct AccountTabView {
 
   @Builder
   private accountList() {
+    // A single tab hosts three independent actions on the native floating backplate.
+    Tabs({ barPosition: BarPosition.End }) {
+      TabContent() {
+        this.accountRows()
+      }
+      .tabBar(this.bottomActionBar())
+    }
+    .width('100%')
+    .height('100%')
+    .vertical(false)
+    .scrollable(false)
+    .barOverlap(true)
+    .barHeight(ACTION_BAR_HEIGHT, true)
+    .barFloatingStyle({
+      barWidth: {
+        smallBarWidth: this.surfaceWidthVp - 2 * SPACE_LG,
+        mediumBarWidth: 360,
+        largeBarWidth: 360
+      },
+      barBottomMargin: ACTION_BAR_BOTTOM,
+      systemMaterial: CONTROL_MATERIAL
+    })
+  }
+
+  @Builder
+  private accountRows() {
     Column() {
       List({ space: CARD_GAP, scroller: this.listScroller }) {
         // --- Slim isolation status strip (carries the 自检 entry) ---
@@ -880,13 +814,9 @@ export struct AccountTabView {
         this.scrollBooster.coalescedBoostFor(120);
       })
       .width('100%')
-      // The list owns the whole top area: status strip + banner + rename bar
-      // + cards all sit directly below the hub's segmented switcher.
       .layoutWeight(1)
-      .padding({ left: SPACE_LG, right: SPACE_LG, top: 6, bottom: SPACE_SM })
-
-      // --- Fixed bottom action bar: always within thumb reach ---
-      this.bottomActionBar()
+      .contentEndOffset(ACTION_BAR_BOTTOM + ACTION_BAR_HEIGHT + SPACE_SM)
+      .padding({ left: SPACE_LG, right: SPACE_LG, top: 6 })
     }
     .width('100%')
     .height('100%')
