@@ -30,6 +30,7 @@ import {
   dropdownAnimation,
   SPACE_LG,
   CARD_GAP,
+  HUB_CONTENT_END,
   SEGMENT_BAR_HEIGHT,
   SEGMENT_LABEL
 } from '../theme/DesignTokens';
@@ -279,7 +280,7 @@ export struct AdvancedProxyTabView {
           Blank().height(24)
         }
         .width('100%')
-        .padding({ left: SPACE_LG, right: SPACE_LG, bottom: 12 })
+        .padding({ left: SPACE_LG, right: SPACE_LG, bottom: HUB_CONTENT_END })
       }
       .align(Alignment.Top)
       .scrollBar(BarState.Off)

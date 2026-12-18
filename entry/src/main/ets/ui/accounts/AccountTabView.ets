@@ -1,13 +1,7 @@
 /**
  * AccountTabView.ets — 多开账号 tab body of the Control Hub (Phase 2C).
  *
- * Top-to-bottom order matches what the user expects: the ultra-slim
- * isolation status strip, the live switch-progress banner, the inline rename
- * bar and account cards scroll under a floating action bar.
- * 新建账号 / 无痕浏览 / 通用设置 stay pinned at the
- * bottom within thumb reach. This tab is injected into ControlHubSheet
- * through its accountsTabBuilder slot, so it never leaks into the hub's
- * compile surface.
+ * Account actions, isolation status and profiles share one scrolling list.
  */
 import { curves } from '@kit.ArkUI';
 import {
@@ -29,6 +23,7 @@ import {
   CARD_RADIUS,
   CARD_BORDER,
   CARD_GAP,
+  HUB_CONTENT_END,
   CONTROL_RADIUS,
   FIELD_HEIGHT,
   FIELD_PLACEHOLDER,
@@ -49,11 +44,6 @@ import {
   WEIGHT_SEMI
 } from '../theme/DesignTokens';
 import { AccountCard } from './AccountCard';
-import { CONTROL_MATERIAL } from '../theme/Immersive';
-
-const ACTION_BAR_HEIGHT: number = 56;
-const ACTION_BAR_BOTTOM: number = 32;
-
 /**
  * Duplicate-intent suppression window for account taps (Iter 51).
  *
@@ -119,12 +109,10 @@ export function accountCardKey(profile: MuseAccountProfile, activeProfileId: str
 
 @Component
 export struct AccountTabView {
-  @Prop surfaceWidthVp: number = 400;
   /** All account profiles. */
   @Prop profiles: Array<MuseAccountProfile> = [];
   /** Currently active profile id. */
   @Prop activeProfileId: string = '';
-  onOpenGeneralSettings: () => void = (): void => {};
   /** Live isolation audit snapshot. */
   @Prop auditState: IsolationAuditState = defaultAuditState();
   /** Live profile-switch progress (visible during switching stages). */
@@ -581,47 +569,43 @@ export struct AccountTabView {
   }
 
   @Builder
-  private accountAction(icon: Resource, label: string, ink: string, description: string, action: () => void) {
-    Button({ type: ButtonType.Capsule, stateEffect: true }) {
-      Column({ space: 3 }) {
+  private accountAction(icon: Resource, label: string, primary: boolean, description: string, action: () => void) {
+    Button({ type: ButtonType.Normal, stateEffect: true }) {
+      Row({ space: 6 }) {
         SymbolGlyph(icon)
-          .fontSize(22)
-          .fontColor([ink])
+          .fontSize(17)
+          .fontColor([primary ? Color.White : this.palette().textPrimary])
         Text(label)
-          .fontSize(11)
+          .fontSize(BODY)
           .fontWeight(WEIGHT_MEDIUM)
-          .fontColor(ink)
+          .fontColor(primary ? Color.White : this.palette().textPrimary)
           .maxLines(1)
           .textOverflow({ overflow: TextOverflow.Ellipsis })
       }
-      .alignItems(HorizontalAlign.Center)
+      .alignItems(VerticalAlign.Center)
       .justifyContent(FlexAlign.Center)
     }
     .layoutWeight(1)
-    .height(ACTION_BAR_HEIGHT - 8)
+    .height(44)
     .padding(0)
-    .backgroundColor(Color.Transparent)
+    .backgroundColor(primary ? this.palette().accentSolid : this.palette().panelCard)
+    .borderRadius(CARD_RADIUS)
     .clickEffect({ level: ClickEffectLevel.LIGHT, scale: 0.96 })
     .onClick(action)
     .accessibilityText(description)
   }
 
   @Builder
-  private bottomActionBar() {
-    Row() {
-      this.accountAction($r('sys.symbol.person_badge_plus'), '新建账号', this.linkAccent(),
+  private accountActions() {
+    Row({ space: CARD_GAP }) {
+      this.accountAction($r('sys.symbol.person_badge_plus'), '新建账号', true,
         '新建独立美区账号', (): void => { this.handleCreateProfile(); })
-      this.accountAction($r('sys.symbol.eye_slash'), '无痕浏览', this.palette().textPrimary,
+      this.accountAction($r('sys.symbol.eye_slash'), '无痕浏览', false,
         '打开无痕会话', (): void => {
           this.dispatchAccountIntent('__incognito__', (): void => { this.onOpenIncognito(); });
         })
-      this.accountAction($r('sys.symbol.gearshape'), '通用设置', this.palette().textPrimary,
-        '打开通用设置', (): void => { this.onOpenGeneralSettings(); })
     }
     .width('100%')
-    .height('100%')
-    .padding({ left: 4, right: 4 })
-    .alignItems(VerticalAlign.Center)
   }
 
   @Builder
@@ -697,34 +681,13 @@ export struct AccountTabView {
   }
 
   build() {
-    // A single tab hosts three independent actions on the native floating backplate.
-    Tabs({ barPosition: BarPosition.End }) {
-      TabContent() {
-        this.accountRows()
-      }
-      .tabBar(this.bottomActionBar())
-    }
-    .width('100%')
-    .height('100%')
-    .vertical(false)
-    .scrollable(false)
-    .barOverlap(true)
-    .barHeight(ACTION_BAR_HEIGHT, true)
-    .barFloatingStyle({
-      barWidth: {
-        smallBarWidth: this.surfaceWidthVp - 2 * SPACE_LG,
-        mediumBarWidth: 360,
-        largeBarWidth: 360
-      },
-      barBottomMargin: ACTION_BAR_BOTTOM,
-      systemMaterial: CONTROL_MATERIAL
-    })
-  }
-
-  @Builder
-  private accountRows() {
     Column() {
       List({ space: CARD_GAP, scroller: this.listScroller }) {
+        ListItem() {
+          this.accountActions()
+        }
+        .width('100%')
+
         // --- Slim isolation status strip (carries the 自检 entry) ---
         ListItem() {
           this.statusStrip()
@@ -805,7 +768,7 @@ export struct AccountTabView {
       })
       .width('100%')
       .layoutWeight(1)
-      .contentEndOffset(ACTION_BAR_BOTTOM + ACTION_BAR_HEIGHT + SPACE_SM)
+      .contentEndOffset(HUB_CONTENT_END)
       .padding({ left: SPACE_LG, right: SPACE_LG, top: 6 })
     }
     .width('100%')

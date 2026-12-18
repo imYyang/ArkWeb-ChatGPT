@@ -52,6 +52,7 @@ import {
   CARD_BORDER,
   CARD_PADDING,
   CARD_GAP,
+  HUB_CONTENT_END,
   TITLE_SECTION,
   TITLE_ROW,
   BUTTON_PRIMARY,
@@ -859,7 +860,7 @@ export struct ProxyTabView {
           Blank().height(12).width('100%')
         }
         .width('100%')
-        .padding({ left: SPACE_LG, right: SPACE_LG, top: 6, bottom: SPACE_MD })
+        .padding({ left: SPACE_LG, right: SPACE_LG, top: 6, bottom: HUB_CONTENT_END })
       }
       .align(Alignment.Top)
       .scrollBar(BarState.Off)

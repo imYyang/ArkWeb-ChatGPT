@@ -4,7 +4,6 @@ import { NetworkHandoffToast } from '../ui/shell/NetworkHandoffToast';
 import { ProxyMode, ScreeningPhase, ProxyRuntimeState as CapsuleProxyState } from '../contracts/ProxyContracts';
 //这个框架是github框架的上载版本
 
-import { CapsuleBackupPanel } from '../ui/hub/CapsuleBackupPanel';
 import { webview } from '@kit.ArkWeb';
 import { BusinessError, pasteboard, deviceInfo, emitter } from '@kit.BasicServicesKit';
 import { WEB_DARK_MODE, WEB_THEME_EVENT } from '../core/constants/StorageKeys';
@@ -616,9 +615,8 @@ struct WebComponent {
   @State private hubKeyboardHeight: number = 0;
   private restingHubSize: SheetSize = SheetSize.MEDIUM;
   @State @Watch('onHubVisibleChanged') hubVisible: boolean = false;
-  /** 三页签当前页（账号 / 代理 / 高级），与 ControlHubModalHost 双向绑定。 */
+  /** 控制中枢底部导航与主页面共享选中项。 */
   @State hubTab: HubTab = HubTab.ACCOUNTS;
-  @State private generalSettingsOpen: boolean = false;
   /** 指纹详情半模态。 */
   @State fpVisible: boolean = false;
   @State fpProfileId: string = '';
@@ -761,7 +759,7 @@ struct WebComponent {
 
   private hubSheetSize(): SheetSize {
     if (!this.hubVisible) { return SheetSize.MEDIUM; }
-    return this.hubKeyboardHeight > 0 && !this.fpVisible && !this.subVisible && !this.generalSettingsOpen
+    return this.hubKeyboardHeight > 0 && !this.fpVisible && !this.subVisible
       ? SheetSize.LARGE : this.restingHubSize;
   }
 
@@ -775,7 +773,7 @@ struct WebComponent {
   }
 
   private hubKeyboardInset(): number {
-    if (!this.hubVisible || this.fpVisible || this.subVisible || this.generalSettingsOpen ||
+    if (!this.hubVisible || this.fpVisible || this.subVisible ||
       !Number.isFinite(this.hubKeyboardHeight)) { return 0; }
     return Math.max(0, Math.min(this.pxToVp(this.hubKeyboardHeight), this.screenHeightVp() - 240));
   }
@@ -2140,10 +2138,9 @@ struct WebComponent {
 
   onBackPress() {
     // 最上层模态优先关闭（与 ArkWeb-Muse 参考实现一致）：
-    // 指纹详情、订阅管理、通用设置 > Control Hub > OAuth 半模态 > 网页后退。
+    // 指纹详情、订阅管理 > Control Hub > OAuth 半模态 > 网页后退。
     if (this.fpVisible) { this.fpVisible = false; return true; }
     if (this.subVisible) { this.subVisible = false; return true; }
-    if (this.generalSettingsOpen) { this.generalSettingsOpen = false; return true; }
     if (this.hubVisible) { this.hubVisible = false; return true; }
     if (this.oauthVisible) {
       let wentBack: boolean = false;
@@ -3437,21 +3434,6 @@ struct WebComponent {
           }
         })
 
-      Stack() {}
-        .width(1).height(1).opacity(0)
-        .bindSheet($$this.generalSettingsOpen, this.generalSettingsBuilder, {
-          preferType: SheetType.BOTTOM,
-          detents: [SheetSize.MEDIUM, SheetSize.LARGE],
-          scrollSizeMode: ScrollSizeMode.CONTINUOUS,
-          dragBar: true,
-          showClose: true,
-          title: { title: '通用设置' },
-          enableOutsideInteractive: false,
-          systemMaterial: SHEET_MATERIAL,
-          backgroundColor: SHEET_MATERIAL ? undefined : this.palette().bgPage,
-          onDisappear: (): void => { this.generalSettingsOpen = false; }
-        })
-
       // 指纹详情半模态。
       Stack() {}
         .width(1).height(1).opacity(0)
@@ -3544,7 +3526,7 @@ struct WebComponent {
     .border({ width: { bottom: 1 }, color: this.palette().border })
   }
 
-  /** Control Hub 容器：3 页签（账号 / 代理 / 高级）由 host 统一持有快照。 */
+  /** Control Hub 容器：多开、代理、高级代理和设置共用底部导航。 */
   @Builder
   private hubModalBuilder() {
     ControlHubModalHost({
@@ -3559,7 +3541,6 @@ struct WebComponent {
       currentTab: $hubTab,
       onNavCommand: (command: WebNavCommand): void => { this.handleNavCommand(command); },
       onClose: (): void => { this.hubVisible = false; },
-      onOpenGeneralSettings: (): void => { this.generalSettingsOpen = true; },
       onEditFingerprint: (profileId: string): void => {
         this.fpProfileId = profileId;
         this.fpVisible = true;
@@ -3571,11 +3552,6 @@ struct WebComponent {
     })
     .height('100%')
     .padding({ bottom: this.hubKeyboardInset() })
-  }
-
-  @Builder
-  private generalSettingsBuilder() {
-    CapsuleBackupPanel({ isDark: this.sysIsDark })
   }
 
   /** Profile targeted by the fingerprint sheet. */

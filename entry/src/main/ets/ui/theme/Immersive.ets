@@ -11,6 +11,15 @@ export const DIALOG_MATERIAL: uiMaterial.ImmersiveMaterial | undefined = support
   ? new uiMaterial.ImmersiveMaterial({ style: uiMaterial.ImmersiveStyle.THICK })
   : undefined;
 
+export const HUB_BAR_MATERIAL: uiMaterial.ImmersiveMaterial | undefined = supported
+  ? new uiMaterial.ImmersiveMaterial({
+    style: uiMaterial.ImmersiveStyle.ULTRA_THIN,
+    colorInvert: true,
+    interactive: true,
+    lightEffect: { color: Color.White }
+  })
+  : undefined;
+
 export const CONTROL_MATERIAL: uiMaterial.ImmersiveMaterial | undefined = supported
   ? new uiMaterial.ImmersiveMaterial({
     style: uiMaterial.ImmersiveStyle.THIN,

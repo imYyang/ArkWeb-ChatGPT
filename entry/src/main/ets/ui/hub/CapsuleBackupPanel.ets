@@ -30,6 +30,7 @@ import {
   CARD_BORDER,
   CARD_PADDING,
   CARD_GAP,
+  HUB_CONTENT_END,
   CONTROL_RADIUS,
   FIELD_HEIGHT,
   FIELD_PLACEHOLDER,
@@ -674,10 +675,10 @@ export struct CapsuleBackupPanel {
         this.diagnosticsCard()
       }
       .width('100%')
+      .padding({ left: SPACE_LG, right: SPACE_LG, top: 6, bottom: HUB_CONTENT_END })
     }
     .width('100%')
     .height('100%')
-    .padding({ left: SPACE_LG, right: SPACE_LG, bottom: SPACE_MD })
     .align(Alignment.Top)
     .scrollBar(BarState.Off)
     .nestedScroll({

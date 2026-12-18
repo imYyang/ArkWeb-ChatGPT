@@ -3,12 +3,10 @@
  *
  * Renders inside a bindSheet on phone (screenWidthVp < 700) or a 380vp
  * right-side panel on tablet/2in1. Owns only the shell: header, live proxy
- * strip and the 3-tab segmented switcher. Tab bodies are injected through
- * @BuilderParam slots so this file has ZERO compile coupling to the proxy/
- * advanced tab implementations (Worker 8) — it never imports them.
+ * strip and floating navigation. Each TabContent hosts its own scrollable body.
  */
-import { curves } from '@kit.ArkUI';
-import { CONTROL_MATERIAL } from '../theme/Immersive';
+import { curves, SymbolGlyphModifier } from '@kit.ArkUI';
+import { CONTROL_MATERIAL, HUB_BAR_MATERIAL } from '../theme/Immersive';
 import { DropdownChevron } from '../proxy/ProxyUiWidgets';
 import { MobileUsFingerprint, MuseAccountProfile, SecChBrandVersion } from '../../contracts/ProfileContracts';
 import { animateAt120Hz } from '../../core/performance/FrameRateHelper';
@@ -51,7 +49,8 @@ import {
   CARD_BORDER,
   CARD_PADDING,
   CONTROL_RADIUS,
-  SEGMENT_BAR_HEIGHT,
+  HUB_BAR_HEIGHT,
+  HUB_BAR_BOTTOM,
   TITLE_SHEET,
   TITLE_SECTION,
   TITLE_ROW,
@@ -59,7 +58,6 @@ import {
   BUTTON_COMPACT,
   CAPTION,
   BADGE,
-  SEGMENT_LABEL,
   FONT_ICON,
   BUTTON_COMPACT_HEIGHT,
   BUTTON_COMPACT_RADIUS,
@@ -71,11 +69,28 @@ import {
   proxyStateColor
 } from '../theme/DesignTokens';
 
-/** Tabs of the Control Hub segmented switcher. */
+/** Matches the native TabContent order. */
 export enum HubTab {
   ACCOUNTS = 0,
   PROXY = 1,
-  ADVANCED = 2
+  ADVANCED = 2,
+  SETTINGS = 3
+}
+
+function hubTabStyle(icon: Resource, label: string): BottomTabBarStyle {
+  const normal: SymbolGlyphModifier = new SymbolGlyphModifier(icon);
+  normal.fontColor([$r('sys.color.font_primary')]);
+  const selected: SymbolGlyphModifier = new SymbolGlyphModifier(icon);
+  selected.fontColor([$r('sys.color.brand')]);
+  selected.symbolEffect(new BounceSymbolEffect(EffectScope.WHOLE, EffectDirection.DOWN), true);
+  const symbol: TabBarSymbol = { normal: normal, selected: selected };
+  return BottomTabBarStyle.of(symbol, label)
+    .layoutMode(LayoutMode.VERTICAL)
+    .labelStyle({
+      selectedColor: $r('sys.color.brand'),
+      unselectedColor: $r('sys.color.font_primary'),
+      font: { size: 11, weight: FontWeight.Medium }
+    });
 }
 
 /**
@@ -92,25 +107,6 @@ enum UpdateAction {
 
 /** Width threshold (vp) below which the hub renders as a bottom sheet. */
 const PHONE_BREAKPOINT_VP: number = 700;
-
-/** Segmented tab-switch animation window (120 Hz interpolated). */
-const TAB_SWITCH_ANIM_MS: number = 180;
-
-/** Number of segments in the fixed three-tab Control Hub switcher. */
-const HUB_TAB_COUNT: number = 3;
-
-/** Frame-0 thumb fallback width before the track reports its exact vp size. */
-const SEGMENT_THUMB_FALLBACK_WIDTH: string = (100 / HUB_TAB_COUNT).toFixed(4) + '%';
-/** Shared zero origin for the measured thumb (avoids a per-build Position). */
-const SEGMENT_THUMB_ORIGIN: Position = { x: 0, y: 0 };
-/** Shared light/dark thumb shadows (avoids per-build ShadowOptions objects). */
-const SEGMENT_SHADOW_LIGHT: ShadowOptions = {
-  radius: 6,
-  color: '#14000000',
-  offsetX: 0,
-  offsetY: 2
-};
-const SEGMENT_SHADOW_DARK: ShadowOptions = { radius: 0, color: '#00000000' };
 
 /**
  * Header icon geometry. The vertical touch band stays a comfortable 44vp, but
@@ -153,40 +149,6 @@ export function isFingerprintSelfTestUrl(url: string): boolean {
     return false;
   }
   return normalized.startsWith('resource://rawfile/') || normalized.startsWith('file://');
-}
-
-/** Ordered index of a hub tab inside the segmented switcher. */
-export function hubTabIndex(tab: HubTab): number {
-  if (tab === HubTab.PROXY) {
-    return 1;
-  }
-  if (tab === HubTab.ADVANCED) {
-    return 2;
-  }
-  return 0;
-}
-
-/**
- * Parent-relative x offset (percent string) for the frame-0 thumb fallback,
- * used only until `onAreaChange` reports the exact inner-track width in vp.
- * The index clamps into [0, count - 1] so a stale tab can never push the
- * thumb outside the track.
- */
-export function computeSegmentThumbOffsetPercent(index: number, count: number): string {
-  if (count <= 0) {
-    return '0%';
-  }
-  let clamped: number = isFinite(index) ? Math.round(index) : 0;
-  if (clamped < 0) {
-    clamped = 0;
-  }
-  if (clamped > count - 1) {
-    clamped = count - 1;
-  }
-  if (clamped === 0) {
-    return '0%';
-  }
-  return (clamped * 100 / count).toFixed(2) + '%';
 }
 
 /**
@@ -272,7 +234,7 @@ export struct ControlHubSheet {
    */
   @Prop chainConfigured: boolean = false;
   /** Two-way bound active tab (shared with the host page). */
-  @Link @Watch('onCurrentTabChanged') currentTab: HubTab;
+  @Link currentTab: HubTab;
 
   /** Width of the surface hosting this hub (used for responsiveness). */
   @Prop surfaceWidthVp: number = 400;
@@ -298,35 +260,15 @@ export struct ControlHubSheet {
   private notesPreviewValue: string = '';
   private notesPreviewComputed: boolean = false;
 
-  /**
-   * P2-7 lazy first-visit tab mount. A tab body is built only when it is
-   * first shown, so opening the hub on Accounts never pays for the 40-row
-   * proxy list / chained + smart-filter trees on frame 0. Once visited, the
-   * tab stays mounted under `Visibility.None`, so scroll state and unsaved
-   * drafts survive every later switch.
-   */
-  @State private visitedAccounts: boolean = false;
-  @State private visitedProxy: boolean = false;
-  @State private visitedAdvanced: boolean = false;
-
-  /**
-   * Measured inner width (vp) of the segmented track, reported by
-   * `onAreaChange`. Drives the EXACT vp thumb width/offset so the single
-   * sliding thumb always lands edge-to-edge with zero percentage ambiguity.
-   * 0 until the first measure (frame-0 fallback uses percent strings).
-   */
-  @State private segmentTrackInnerWidthVp: number = 0;
+  private readonly accountsStyle: BottomTabBarStyle = hubTabStyle($r('sys.symbol.person_2_fill'), '多开');
+  private readonly proxyStyle: BottomTabBarStyle = hubTabStyle($r('sys.symbol.paperplane_fill'), '代理');
+  private readonly advancedStyle: BottomTabBarStyle = hubTabStyle($r('sys.symbol.slider_horizontal_2'), '高级代理');
+  private readonly settingsStyle: BottomTabBarStyle = hubTabStyle($r('sys.symbol.gearshape_fill'), '设置');
 
   // Quick browser actions.
   onNavCommand: (cmd: WebNavCommand) => void = (cmd: WebNavCommand): void => {
   };
   onToggleProxy: (enable: boolean) => void = (enable: boolean): void => {
-  };
-  /**
-   * Retained for caller compatibility (the header 隐 button was removed —
-   * incognito is reachable from the Accounts tab); intentionally unused.
-   */
-  onOpenIncognito: () => void = (): void => {
   };
   onClose: () => void = (): void => {
   };
@@ -335,6 +277,7 @@ export struct ControlHubSheet {
   @BuilderParam accountsTabBuilder: () => void = this.emptySlot;
   @BuilderParam proxyTabBuilder: () => void = this.emptySlot;
   @BuilderParam advancedTabBuilder: () => void = this.emptySlot;
+  @BuilderParam settingsTabBuilder: () => void = this.emptySlot;
 
   private disposed: boolean = false;
   private lifecycleEpoch: number = 0;
@@ -342,29 +285,11 @@ export struct ControlHubSheet {
   aboutToAppear(): void {
     this.disposed = false;
     this.lifecycleEpoch++;
-    // Cold open: only the initially selected tab is built now; the other two
-    // mount lazily on their first visit (P2-7).
-    this.markTabVisited(this.currentTab);
   }
 
   aboutToDisappear(): void {
     this.disposed = true;
     this.lifecycleEpoch++;
-  }
-
-  /** @Watch: the first visit to a tab mounts its body; it then stays mounted. */
-  onCurrentTabChanged(): void {
-    this.markTabVisited(this.currentTab);
-  }
-
-  private markTabVisited(tab: HubTab): void {
-    if (tab === HubTab.ACCOUNTS) {
-      if (!this.visitedAccounts) { this.visitedAccounts = true; }
-    } else if (tab === HubTab.PROXY) {
-      if (!this.visitedProxy) { this.visitedProxy = true; }
-    } else {
-      if (!this.visitedAdvanced) { this.visitedAdvanced = true; }
-    }
   }
 
   private setUpdateDrawerOpen(open: boolean): void {
@@ -442,58 +367,6 @@ export struct ControlHubSheet {
     }
     .width('100%')
     .padding({ left: SPACE_LG, right: SPACE_LG, top: 0, bottom: 4 })
-  }
-
-  /** Recessed segmented track: a touch darker than the page surface. */
-  private segmentTrackColor(): string {
-    return this.palette().segmentTrack;
-  }
-
-  /** Elevated active segment pill. */
-  private segmentActiveColor(): string {
-    return this.palette().segmentSelection;
-  }
-
-  /** Subtle elevated-thumb shadow in light mode only. */
-  private segmentShadow(): ShadowOptions {
-    return this.isDark ? SEGMENT_SHADOW_DARK : SEGMENT_SHADOW_LIGHT;
-  }
-
-  private measuredReady(): boolean {
-    return this.segmentTrackInnerWidthVp > 0;
-  }
-
-  /** Exact thumb width: one third of the measured inner track. */
-  private segmentThumbWidth(): Length {
-    if (this.measuredReady()) {
-      return this.segmentTrackInnerWidthVp / HUB_TAB_COUNT;
-    }
-    return SEGMENT_THUMB_FALLBACK_WIDTH;
-  }
-
-  /**
-   * Frame-0 fallback anchor (parent-relative percent) until the track reports
-   * its exact width. Once measured, the thumb sits at 0 and the exact vp
-   * offset rides on `translate` instead — both describe the same position, so
-   * the switch is visually seamless.
-   */
-  private segmentThumbPosition(): Position {
-    if (this.measuredReady()) {
-      return SEGMENT_THUMB_ORIGIN;
-    }
-    const fallback: Position = {
-      x: computeSegmentThumbOffsetPercent(hubTabIndex(this.currentTab), HUB_TAB_COUNT),
-      y: 0
-    };
-    return fallback;
-  }
-
-  /** Exact vp glide distance: activeIndex * (innerWidth / 3). */
-  private segmentThumbTranslateX(): number {
-    if (this.measuredReady()) {
-      return hubTabIndex(this.currentTab) * (this.segmentTrackInnerWidthVp / HUB_TAB_COUNT);
-    }
-    return 0;
   }
 
   /**
@@ -855,145 +728,6 @@ export struct ControlHubSheet {
     .accessibilityText(labelText)
   }
 
-  private selectTab(tab: HubTab): void {
-    if (tab === this.currentTab) {
-      return;
-    }
-    // Before measurement the percent anchor already targets the selected
-    // cell. Only animate a glide between two measured vp offsets.
-    if (!this.measuredReady()) {
-      this.currentTab = tab;
-      return;
-    }
-    animateAt120Hz(this.getUIContext(), TAB_SWITCH_ANIM_MS,
-      curves.responsiveSpringMotion(0.3, 0.9), (): void => {
-        this.currentTab = tab;
-      });
-  }
-
-  /**
-   * One fully transparent label cell. It carries NO background, NO shadow,
-   * NO clickEffect and NO responseRegion, so a press can never paint a second
-   * grey/shadowed block next to the sliding thumb.
-   */
-  @Builder
-  private segmentCell(labelText: string, tab: HubTab) {
-    Row() {
-      Text(labelText)
-        .fontSize(SEGMENT_LABEL)
-        .fontWeight(tab === this.currentTab ? WEIGHT_SEMI : WEIGHT_MEDIUM)
-        .fontColor(tab === this.currentTab ? this.palette().textPrimary : this.palette().textSecondary)
-        .maxLines(1)
-        .textOverflow({ overflow: TextOverflow.Ellipsis })
-        .textAlign(TextAlign.Center)
-    }
-    .layoutWeight(1)
-    .height('100%')
-    .justifyContent(FlexAlign.Center)
-    .onClick(() => {
-      this.selectTab(tab);
-    })
-    .accessibilityText('切换到' + labelText)
-  }
-
-  @Builder
-  private segmentedBar() {
-    Stack({ alignContent: Alignment.Start }) {
-      // Padding-free content box: `position`/`onAreaChange` here are exact
-      // (the 3vp inset lives on the outer track), so the thumb never drifts.
-      Stack({ alignContent: Alignment.Start }) {
-        // Layer 1: the ONE elevated sliding thumb. Its translate is the only
-        // animated property, so two active pills/shadow blocks can never
-        // coexist — not on touch-down, not mid-spring, not ever.
-        Row()
-          .width(this.segmentThumbWidth())
-          .height('100%')
-          .borderRadius(BUTTON_COMPACT_RADIUS)
-          .backgroundColor(this.segmentActiveColor())
-          .shadow(this.segmentShadow())
-          .position(this.segmentThumbPosition())
-          .translate({ x: this.segmentThumbTranslateX(), y: 0 })
-          // Decorative: taps must always reach the transparent label cells.
-          .hitTestBehavior(HitTestMode.None)
-
-        // Layer 2: three clean, transparent label cells.
-        Row() {
-          this.segmentCell('多开账号', HubTab.ACCOUNTS)
-          this.segmentCell('代理网络', HubTab.PROXY)
-          this.segmentCell('高级代理', HubTab.ADVANCED)
-        }
-        .width('100%')
-        .height('100%')
-      }
-      .width('100%')
-      .height('100%')
-      .onAreaChange((_oldValue: Area, newValue: Area) => {
-        const rawWidth: Length = newValue.width;
-        if (typeof rawWidth !== 'number' || !isFinite(rawWidth)) {
-          return;
-        }
-        if (rawWidth > 0 && Math.abs(rawWidth - this.segmentTrackInnerWidthVp) > 0.5) {
-          this.segmentTrackInnerWidthVp = rawWidth;
-        }
-      })
-    }
-    .width('100%')
-    .height(SEGMENT_BAR_HEIGHT)
-    .padding(3)
-    .borderRadius(CONTROL_RADIUS)
-    .backgroundColor(this.segmentTrackColor())
-    .accessibilityText('控制中枢分区切换')
-  }
-
-  /**
-   * Tab bodies mount on FIRST visit only (P2-7) and then stay mounted; the
-   * inactive ones are hidden with `Visibility.None` (the proven
-   * AdvancedProxyTabView pattern) so they leave the layout during continuous
-   * sheet-detent drags while their state and unsaved drafts stay intact.
-   * Hidden tabs are also removed from hit-testing so they can never intercept
-   * a tap meant for the visible tab.
-   */
-  @Builder
-  private activeTabBody() {
-    Stack({ alignContent: Alignment.TopStart }) {
-      if (this.visitedAccounts) {
-        Column() {
-          this.accountsTabBuilder()
-        }
-        .width('100%')
-        .height('100%')
-        .visibility(this.currentTab === HubTab.ACCOUNTS ? Visibility.Visible : Visibility.None)
-        .hitTestBehavior(this.currentTab === HubTab.ACCOUNTS
-          ? HitTestMode.Default : HitTestMode.None)
-      }
-
-      if (this.visitedProxy) {
-        Column() {
-          this.proxyTabBuilder()
-        }
-        .width('100%')
-        .height('100%')
-        .visibility(this.currentTab === HubTab.PROXY ? Visibility.Visible : Visibility.None)
-        .hitTestBehavior(this.currentTab === HubTab.PROXY
-          ? HitTestMode.Default : HitTestMode.None)
-      }
-
-      if (this.visitedAdvanced) {
-        Column() {
-          this.advancedTabBuilder()
-        }
-        .width('100%')
-        .height('100%')
-        .visibility(this.currentTab === HubTab.ADVANCED ? Visibility.Visible : Visibility.None)
-        .hitTestBehavior(this.currentTab === HubTab.ADVANCED
-          ? HitTestMode.Default : HitTestMode.None)
-      }
-    }
-    .width('100%')
-    .height('100%')
-    .alignContent(Alignment.TopStart)
-  }
-
   build() {
     Column() {
       // ===== 1. Compact header (one 30vp identity line) =====
@@ -1110,25 +844,44 @@ export struct ControlHubSheet {
       // ===== 3. Inset live proxy bar (soft card, no harsh full-width band) =====
       this.proxyBar()
 
-      // ===== 4. Segmented tab switcher =====
-      Column() {
-        this.segmentedBar()
-      }
-      .width('100%')
-      .padding({ left: SPACE_LG, right: SPACE_LG, top: 2, bottom: 2 })
+      Tabs({ barPosition: BarPosition.End, index: $$this.currentTab }) {
+        TabContent() {
+          this.accountsTabBuilder()
+        }
+        .tabBar(this.accountsStyle)
 
-      // ===== 5. Tab body =====
-      // NO outer Scroll here on purpose: every tab body owns exactly ONE
-      // scroll container (AccountTabView → List, ProxyTabView → List,
-      // AdvancedProxyTabView → Scroll). Wrapping them in a second Scroll used
-      // to create a 2–4 level nested gesture arena that ate taps and added
-      // 200–500ms of disambiguation delay to every control in the sheet.
-      Column() {
-        this.activeTabBody()
+        TabContent() {
+          this.proxyTabBuilder()
+        }
+        .tabBar(this.proxyStyle)
+
+        TabContent() {
+          this.advancedTabBuilder()
+        }
+        .tabBar(this.advancedStyle)
+
+        TabContent() {
+          this.settingsTabBuilder()
+        }
+        .tabBar(this.settingsStyle)
       }
       .width('100%')
       .layoutWeight(1)
-      .alignItems(HorizontalAlign.Start)
+      .vertical(false)
+      .scrollable(false)
+      .barOverlap(true)
+      .barHeight(HUB_BAR_HEIGHT)
+      .barFloatingStyle({
+        barWidth: {
+          smallBarWidth: Math.min(328, this.surfaceWidthVp - 2 * SPACE_LG),
+          mediumBarWidth: 328,
+          largeBarWidth: 328
+        },
+        barBottomMargin: HUB_BAR_BOTTOM,
+        maskHeight: HUB_BAR_HEIGHT + HUB_BAR_BOTTOM + SPACE_LG,
+        maskColor: this.isDark ? '#99111317' : '#CCF4F5F7',
+        systemMaterial: HUB_BAR_MATERIAL
+      })
     }
     .width('100%')
     .height('100%')

@@ -29,6 +29,7 @@ import { AccountTabView } from '../ui/accounts/AccountTabView';
 import { FingerprintDetailSheet } from '../ui/accounts/FingerprintDetailSheet';
 import { AdvancedProxyTabView } from '../ui/advanced/AdvancedProxyTabView';
 import { ControlHubSheet, HubTab } from '../ui/hub/ControlHubSheet';
+import { CapsuleBackupPanel } from '../ui/hub/CapsuleBackupPanel';
 import { ProxyTabView } from '../ui/proxy/ProxyTabView';
 import { SubscriptionSheet } from '../ui/proxy/SubscriptionSheet';
 import { AppCoordinator, AppUiSnapshot, buildDefaultAppUiSnapshot } from './AppCoordinator';
@@ -37,8 +38,6 @@ import { isOAuthPopupTarget } from './CoordinatorHelpers';
 /** Account tab host: profile list, isolation audit, switch progress. */
 @Component
 export struct AccountTabHost {
-  onOpenGeneralSettings: () => void = (): void => {};
-  @Prop surfaceWidthVp: number = 400;
   @Prop ui: AppUiSnapshot = buildDefaultAppUiSnapshot();
   @Prop isDark: boolean = false;
   coordinator: AppCoordinator | null = null;
@@ -51,8 +50,6 @@ export struct AccountTabHost {
 
   build() {
     AccountTabView({
-      onOpenGeneralSettings: (): void => { this.onOpenGeneralSettings(); },
-      surfaceWidthVp: this.surfaceWidthVp,
       profiles: this.ui.profiles,
       activeProfileId: this.ui.activeProfile.id,
       auditState: this.ui.auditState,
@@ -312,7 +309,6 @@ export struct ControlHubModalHost {
   };
   onClose: () => void = (): void => {
   };
-  onOpenGeneralSettings: () => void = (): void => {};
   onEditFingerprint: (profileId: string) => void = (profileId: string): void => {
   };
   onManageSubscriptions: (vless?: boolean) => void = (): void => {
@@ -364,8 +360,6 @@ export struct ControlHubModalHost {
   @Builder
   private renderAccountsTab() {
     AccountTabHost({
-      onOpenGeneralSettings: (): void => { this.onOpenGeneralSettings(); },
-      surfaceWidthVp: this.surfaceWidthVp,
       ui: this.accountsUi,
       isDark: this.isDark,
       coordinator: this.coordinator,
@@ -430,10 +424,6 @@ export struct ControlHubModalHost {
       onToggleProxy: (enable: boolean): void => {
         this.coordinator?.toggleProxy(enable);
       },
-      onOpenIncognito: (): void => {
-        this.onClose();
-        this.coordinator?.openIncognitoSession();
-      },
       onClose: (): void => {
         this.onClose();
       },
@@ -448,6 +438,9 @@ export struct ControlHubModalHost {
       },
       advancedTabBuilder: (): void => {
         this.renderAdvancedTab();
+      },
+      settingsTabBuilder: (): void => {
+        CapsuleBackupPanel({ isDark: this.isDark })
       }
     })
   }

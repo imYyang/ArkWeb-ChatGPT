@@ -102,6 +102,10 @@ export const SPACE_SM: number = 8;
 export const SPACE_MD: number = 12;
 export const SPACE_LG: number = 16;
 
+export const HUB_BAR_HEIGHT: number = 56;
+export const HUB_BAR_BOTTOM: number = 28;
+export const HUB_CONTENT_END: number = HUB_BAR_HEIGHT + HUB_BAR_BOTTOM + SPACE_MD;
+
 /** Corner radius scale (vp). */
 export const RADIUS_SM: number = 8;
 export const RADIUS_MD: number = 12;
@@ -126,7 +130,7 @@ export function dropdownExpandTransition(): TransitionEffect {
     .animation(dropdownAnimation());
 }
 
-/** Unified HarmonyOS 7 card radius (vp) shared by all three tabs. */
+/** Shared card radius for the control hub. */
 export const CARD_RADIUS: number = 14;
 /** Hairline card border width (vp) — crisp in both light and dark mode. */
 export const CARD_BORDER: number = 0.5;
