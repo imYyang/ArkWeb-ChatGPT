@@ -275,6 +275,15 @@ const SIDEBAR_TOUCH_CSS: string =
 
 const SIDEBAR_TOUCH_JS: string = buildStyleInjectJs('ohos-sidebar-touch', SIDEBAR_TOUCH_CSS);
 
+// 网页顶栏与侧栏沿用各自的主题背景，只有操作区让出状态栏高度。
+const CHAT_TOP_RULES: Array<string> = ['https://chatgpt.com', 'https://www.chatgpt.com'];
+const CHAT_TOP_CSS: string =
+  ':is(#page-header,body>header,main>header,header[role=banner]){'
+  + 'box-sizing:border-box!important;padding-top:var(--ohos-top)!important;'
+  + 'height:calc(var(--header-height,3.25rem) + var(--ohos-top))!important;flex-shrink:0!important;}'
+  + ':is(#stage-slideover-sidebar,#stage-sidebar,aside[aria-label="Chat history"]){'
+  + 'box-sizing:border-box!important;padding-top:var(--ohos-top)!important;}';
+
 const DOC_START_SCRIPTS: Array<ScriptItem> = [
   // 0) 根节点被动监听补丁：必须是第一个 —— 网页框架一行脚本都还没执行，
   //    之后注册到 window/document/documentElement/body 上的 scroll 监听才会默认走
@@ -600,8 +609,7 @@ struct WebComponent {
   @State oauthUrl: string = '';
   @StorageLink('coldStartUrl') @Watch('onColdStartUrlChange') coldStartUrl: string = '';
   // 系统状态栏高度（px）。EntryAbility 在 loadContent 之前写入 AppStorage，首帧即可读到。
-  // 用于给页面容器加顶部让位，避免网页顶栏画到状态栏上（真机实测必须显式让位，隐式安全区不生效）。
-  @StorageProp('insets.top') insetsTopPx: number = 0;
+  @StorageProp('insets.top') @Watch('onTopInsetChanged') insetsTopPx: number = 0;
   // 底部安全区和窗口尺寸由 EntryAbility 发布，键盘高度由 EdgeControlPill 直接订阅。
   @StorageProp('insets.bottom') insetsBottomPx: number = 0;
   @StorageProp('win.widthPx') winWidthPx: number = 0;
@@ -1479,7 +1487,27 @@ struct WebComponent {
   }
 
   private composedEndScripts(): Array<ScriptItem> {
-    return this.benchMode ? BENCH_END_SCRIPTS : DOC_END_SCRIPTS;
+    if (this.benchMode) { return BENCH_END_SCRIPTS; }
+    const css: string = ':root{--ohos-top:' + this.statusBarTopVp() + 'px;}' + CHAT_TOP_CSS;
+    const topStyle: ScriptItem = {
+      script: buildStyleInjectJs('ohos-chat-top', css),
+      scriptRules: CHAT_TOP_RULES
+    };
+    return DOC_END_SCRIPTS.concat(topStyle);
+  }
+
+  private usesChatTopInset(): boolean {
+    return !this.benchMode && /^https:\/\/(www\.)?chatgpt\.com(:443)?([/?#]|$)/i.test(
+      this.webLoadState.currentUrl || this.currentUrl);
+  }
+
+  private onTopInsetChanged(): void {
+    if (this.webAttached && this.usesChatTopInset()) {
+      const script: string = 'document.documentElement.style.setProperty("--ohos-top","' + this.statusBarTopVp() + 'px")';
+      this.controller.runJavaScript(script).catch((err: BusinessError) => {
+        console.error('更新网页顶部安全区失败:', err.code);
+      });
+    }
   }
   // 脚本版本或键盘外观变化时复用同一份桥配置，必须在 jsBridge 和 controller 之后初始化。
   private jsProxyConfig: JavaScriptProxy = {
@@ -2686,18 +2714,6 @@ struct WebComponent {
             .onTouch((event: TouchEvent): void => {
               this.onWebTouch(event);
             })
-            // 【顶部避让状态栏】
-            // 系统状态栏是**显示**的（EntryAbility 里 setSpecificSystemBarEnabled('status', true)），
-            // 必须给它让出高度，否则网页顶栏会被时间/电量压住 —— 这正是最初报告的"顶部重叠"问题。
-            // 父容器（下面的 Column）默认避开顶部安全区，Web 作为子节点继承该内缩，
-            // 所以布局上 Web 已经从 y=状态栏高度 开始（真机实测 bounds=[0,133][1276,2848]）。
-            //
-            // 【为什么不再写任何 expandSafeArea / ignoreLayoutSafeArea】
-            // expandSafeArea 只改变"绘制区域"，不改变布局。在 Web（独立合成层）上使用它，
-            // 会让内核把图层向上/向下扩张后重绘，合成时出现内容回填 ——
-            // 真机像素分析证实：布局起点 y=133 正确，但 y=80~100 仍有横跨全屏的网页内容，
-            // 与状态栏图标（y=64~112）重叠。去掉这两个修饰器后，Web 就老老实实只画在自己的布局框内。
-            // 代价：网页底色不再延伸到最底部导航条后面。相比"顶部内容被状态栏压住"，这个取舍是值得的。
             // ==================== 处理url scheme跳转外部应用 ====================
             .onLoadIntercept((event) => {
               if (!event) {
@@ -3295,23 +3311,11 @@ struct WebComponent {
             // 把 Web 上 19 个事件回调全部重建并重新下发。而 OAuth 的 open/close
             // 恰好发生在"点击登录按钮 -> 等待弹窗"这个最敏感的交互上，代价更高。
       }
-      // 容器布局：占满整屏；顶部显式让出系统状态栏高度。
-      //
-      // 【历史坑，勿重蹈】
-      // 1) 曾用 .padding({ bottom: '100%' })：百分比基准是**父容器宽度**（1256px），
-      //    与 height('100%') 叠加后容器高达 1.45 屏 —— "下半部分空白"就是这么来的，已删除。
-      // 2) 曾以为"父容器默认会避开安全区"就够了：真机实测**不成立** ——
-      //    UI 树里 Web 的 bounds 确实是 [0,133][…]（布局正确），但截图里网页顶栏「聊天」
-      //    却画在 y≈70，即【布局坐标对、渲染内容上移约 63px】，直接压到状态栏时间/电量上。
-      //    根因是 ArkWeb 的视口高度按"整屏"计算，容器没有真正内缩它。
-      // 3) 现在的做法：读取状态栏高度（EntryAbility 已写入 AppStorage 'insets.top'，单位 px），
-      //    换算成 vp 后作为容器顶部内边距。这是唯一能同时约束【布局】和【Web 视口尺寸】的方式，
-      //    网页拿到的是"整屏减去状态栏"的正确高度，顶栏自然落在状态栏下方。
-      //    benchMode 也保留同一让位：基准脚本通过 -TopInsetPx 把页面坐标换算成
-      //    屏幕像素，页面顶部目标不会被状态栏盖住（否则侧栏开关点不到）。
-      .padding({ top: this.statusBarTopVp() })
+      // ChatGPT 网页自行避让顶栏控件；登录页、外链和本地页面保留容器避让。
+      .padding({ top: this.usesChatTopInset() ? 0 : this.statusBarTopVp() })
       .width('100%')
-      .height('100%')
+      .height(LayoutPolicy.matchParent)
+      .ignoreLayoutSafeArea([LayoutSafeAreaType.SYSTEM], [LayoutSafeAreaEdge.TOP])
       .backgroundColor(this.webIsDark ? '#000000' : '#FFFFFF')
       // 上下文菜单挂在外层容器上（不再挂在 Web 上）。
       // 位置用 @State 承载（menuOffsetX/Y），只有它变化时才重建这里，Web 子树完全不受影响。
@@ -3519,6 +3523,7 @@ struct WebComponent {
     // Stack 默认 clip(true) 会把超出边界的部分裁掉，之前"浮窗右半看不见"就是这个原因。
     // 关掉裁剪后，浮窗完整可见、点击区域也正确。
     .clip(false)
+    .height('100%')
   }
 
   @Builder
