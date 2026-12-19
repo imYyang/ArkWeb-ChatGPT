@@ -5,11 +5,13 @@ export function isChatThread(target: string): boolean {
   return THREAD_URL.test(target);
 }
 
+const CHAT_MOTION_CONTEXT_JS: string =
+  'var mobile=matchMedia("(max-width:767px) and (pointer:coarse)"),'
+  + 'reduce=matchMedia("(prefers-reduced-motion:reduce)"),threadUrl=' + THREAD_URL.toString() + ';';
+
 // 网页收到的横滑直接驱动原站侧栏。系统接管的边缘手势由 onBackPress 处理。
 const SIDEBAR_SWIPE_JS: string =
-  'var mobile=matchMedia("(max-width:767px) and (pointer:coarse)"),'
-  + 'reduce=matchMedia("(prefers-reduced-motion:reduce)"),threadUrl=' + THREAD_URL.toString() + ';'
-  + 'var drawerSel="#stage-slideover-sidebar,#sidebar,aside",swipe=null;'
+  'var drawerSel="#stage-slideover-sidebar,#sidebar,aside",swipe=null;'
   + 'function drawerFor(button){var id=button.getAttribute("aria-controls");'
   + 'return (id&&d.getElementById(id))||d.getElementById("stage-slideover-sidebar")||'
   + 'button.closest(drawerSel)||d.getElementById("sidebar")||d.querySelector("aside nav")?.closest("aside")||'
@@ -57,6 +59,15 @@ const SIDEBAR_SWIPE_JS: string =
   + 'd.addEventListener("touchmove",moveSwipe,touchOptions);'
   + 'd.addEventListener("touchend",function(){endSwipe(false);},touchOptions);'
   + 'd.addEventListener("touchcancel",function(){endSwipe(true);},touchOptions);';
+
+// 只响应对话切换；参数更新和发送首条消息时的地址替换保留当前画面。
+const THREAD_TRANSITION_JS: string =
+  'if(window.navigation)window.navigation.addEventListener("currententrychange",function(e){'
+  + 'if(!mobile.matches||reduce.matches||e.navigationType==="replace")return;'
+  + 'if(!threadUrl.test(e.from.url)||!threadUrl.test(location.href))return;'
+  + 'if(new URL(e.from.url).pathname===location.pathname)return;'
+  + 'requestAnimationFrame(function(){var main=d.querySelector("main");'
+  + 'if(main)main.animate([{opacity:.72},{opacity:1}],{duration:180,easing:"ease-out"});});});';
 
 /**
  * ChatGPT 真网页的附件菜单与移动侧栏先消费系统返回，避免直接退出应用。
@@ -230,7 +241,9 @@ export const WEB_OVERLAY_NAVIGATION_JS: string = '(function(){'
   // Tracked attributes/children and Popover toggle events cover state changes;
   // a document-wide click listener would force geometry reads after unrelated taps.
   + 'window.addEventListener("pageshow",schedule,{passive:true});window.addEventListener("resize",schedule,{passive:true});'
+  + CHAT_MOTION_CONTEXT_JS
   + SIDEBAR_SWIPE_JS
+  + THREAD_TRANSITION_JS
   + 'window.__ohosDismissWebOverlay=function(thread){var p=popover();'
   + 'if(p&&typeof p.hidePopover==="function"){p.hidePopover();schedule();return true;}'
   // A newly mounted drawer can already cover the header while its scan is deferred.
