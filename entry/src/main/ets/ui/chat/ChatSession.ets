@@ -15,6 +15,7 @@ export interface ChatChoice {
   id: string;
   title: string;
   selected: boolean;
+  toggle: boolean;
 }
 
 interface SessionEvent {

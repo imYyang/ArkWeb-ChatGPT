@@ -238,7 +238,8 @@ export struct NativeChat {
       .onClick(() => this.command('dismiss'))
     Column() {
       Row() {
-        Text(this.session.menu === 'model' ? '选择模型' : this.session.menu === 'attach' ? '附件和工具' : '个人中心')
+        Text(this.session.menu === 'model' ? '选择模型' : this.session.menu === 'attach' ? '附件和工具' :
+          this.session.menu === 'settings' ? 'ChatGPT 设置' : '个人中心')
           .fontSize(20).fontWeight(FontWeight.Medium).fontColor(this.ink())
         Blank()
         this.icon($r('sys.symbol.xmark'), '关闭', 'dismiss')
@@ -249,7 +250,10 @@ export struct NativeChat {
             Button({ type: ButtonType.Normal }) {
               Row({ space: 10 }) {
                 Text(option.title).layoutWeight(1).fontSize(16).fontColor(this.ink()).lineHeight(23)
-                if (option.selected) {
+                if (option.toggle) {
+                  Toggle({ type: ToggleType.Switch, isOn: option.selected })
+                    .hitTestBehavior(HitTestMode.None)
+                } else if (option.selected) {
                   SymbolGlyph($r('sys.symbol.checkmark')).fontSize(17).fontColor([this.ink()])
                 }
               }.width('100%')

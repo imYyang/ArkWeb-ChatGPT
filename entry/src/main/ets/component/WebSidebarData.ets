@@ -84,7 +84,7 @@ export const NATIVE_SIDEBAR_JS: string =
   + 'var item=s.actions.get(id),close=s.closer||s.button;'
   + 'var dismiss=id==="close"||id==="new"||id.indexOf("chat:")===0||id.indexOf("project:")===0;'
   + 'if(s.root&&!dismiss)s.root.removeAttribute(sourceAttr);'
-  + 'if(id==="profile"&&item&&window.__ohosChatProfile){window.__ohosChatProfile(item);return;}'
+  + 'if(id==="profile"&&item&&window.__ohosChatProfile){window.__ohosChatProfile(item,close);return;}'
   + 'if(item){if(!dismiss&&window.__ohosChatHandoff)window.__ohosChatHandoff();'
   + 'if(item.getAttribute("aria-haspopup")==="menu"){'
   + 'item.dispatchEvent(new PointerEvent("pointerdown",{bubbles:true,pointerType:"mouse",button:0}));}'
