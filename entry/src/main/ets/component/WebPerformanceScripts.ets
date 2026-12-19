@@ -167,7 +167,7 @@ export const MEASURED_RENDER_JS: string = '(function(){'
   // GENERAL_FULL_INTERVAL 是轻量提示未命中时整文档节点计数的最小间隔。
   + 'var BUDGET=4,GENERAL_MIN_HEIGHT=10000,GENERAL_MIN_NODES=6000,GENERAL_MIN_BLOCK=160,'
   + 'GENERAL_MIN_TURNS=24,GENERAL_FULL_INTERVAL=20000;'
-  + 'var queue=[],removed=[],resizePending=[],scheduled=0,fullScan=0,budgetStart=0;'
+  + 'var queue=[],removed=[],resizePending=new Map(),scheduled=0,fullScan=0,budgetStart=0;'
   + 'var general=false,lastGeneralCheck=-1,lastFullCount=-1;'
   + 'function now(){return window.performance&&window.performance.now?window.performance.now():Date.now();}'
   // 高度只有在真正变化时才写变量：ResizeObserver 在滚动中也会触发，
@@ -188,25 +188,29 @@ export const MEASURED_RENDER_JS: string = '(function(){'
   //   · 第一次量到高度就标 ready，让 content-visibility 规则立即生效；
   //   · 只有"通用大页面小块"与已断开节点才 unobserve。
   // 这样占位高度始终跟着真实高度走，骨架 -> 正文的替换不会再留下错误估高。
+  // 键盘动画期间每条消息只保留最新高度，结束后复用测量结果。
   + 'var resize=new ResizeObserver(function(entries){'
-  + 'for(var i=0;i<entries.length;i++){var e=entries[i],el=e.target;'
-  + 'if(now()<interactionUntil){if(resizePending.indexOf(el)<0)resizePending.push(el);schedule();continue;}'
-  + 'if(!el.isConnected){resize.unobserve(el);sizes.delete(el);el.removeAttribute(mark);continue;}'
-  + 'var h=e.contentRect.height;if(h<=0)continue;'
+  + 'var defer=now()<interactionUntil||resizePending.size>0;'
+  + 'for(var i=0;i<entries.length;i++){var e=entries[i],h=e.contentRect.height;'
+  + 'if(defer)resizePending.set(e.target,h);else applySize(e.target,h);}'
+  + 'if(defer)schedule();});'
+  + 'function applySize(el,h){'
+  + 'if(!el.isConnected){resize.unobserve(el);sizes.delete(el);el.removeAttribute(mark);return;}'
+  + 'if(h<=0)return;'
   // 通用模式的小块（按钮行、单行代码、短表格）跳过收益极低，观察一次后直接出列，
   // 避免成百上千个小元素常驻 ResizeObserver。
   + 'if(el.getAttribute("data-ohos-general")==="1"&&h<GENERAL_MIN_BLOCK){'
-  + 'el.setAttribute(mark,"small");resize.unobserve(el);continue;}'
+  + 'el.setAttribute(mark,"small");resize.unobserve(el);return;}'
   + 'var prev=sizes.get(el);'
   // 1px 容差：亚像素抖动不写变量，避免流式输出时反复触发样式失效。
-  + 'if(prev!==undefined&&Math.abs(prev-h)<1)continue;'
+  + 'if(prev!==undefined&&Math.abs(prev-h)<1)return;'
   + 'sizes.set(el,h);'
   // 最新 3 条消息本来就被 CSS 强制 visible，写变量对它们没有任何收益，
   // 而流式输出恰恰只在这几条里高频改变高度 —— 跳过可省掉每帧的样式失效。
   + 'if(latest.indexOf(el)<0)el.style.setProperty("--ohos-block-size",h+"px");'
   // Writing the same state marker again invalidates the data-attribute style selector.
   // Streaming size changes only need to update the intrinsic size, not rewrite this marker.
-  + 'if(el.getAttribute(mark)!=="ready")el.setAttribute(mark,"ready");}});'
+  + 'if(el.getAttribute(mark)!=="ready")el.setAttribute(mark,"ready");}'
   // 通用块判定：匹配 genSel，但不是消息块（它们走原逻辑，不按高度过滤）。
   // 侧栏子树在 enroll/scan 入口就已经被 SIDEBAR_SEL 排除，这里不必再判。
   + 'function isGeneralEl(el){'
@@ -219,12 +223,17 @@ export const MEASURED_RENDER_JS: string = '(function(){'
   + 'if(el.hasAttribute(mark))return;'
   + 'if(isGeneral)el.setAttribute("data-ohos-general","1");'
   + 'el.setAttribute(mark,"pending");resize.observe(el);}'
-  // NodeIterator keeps its position even if the last visited turn is removed
-  // between frames. Charge non-matches to the same budget as message rows.
-  + 'function resumeScan(cursor){var el;if(!cursor.root.isConnected)return;'
-  + 'while((el=cursor.nextNode())){'
-  + 'if(el.matches(selector))enroll(el,isGeneralEl(el));'
-  + 'if(now()-budgetStart>=BUDGET){queue.push(cursor);return;}}}'
+  // 外层消息负责尺寸变化。整段跳过正文、公式、代码和浮层，按帧续扫兄弟节点。
+  + 'var skipBranch=SIDEBAR_SEL+","+OVERLAY_SEL;'
+  + 'function nextBranch(cursor){do{if(cursor.nextSibling())return cursor.currentNode;}'
+  + 'while(cursor.parentNode());return null;}'
+  + 'function resumeScan(cursor){if(!cursor.root.isConnected)return;'
+  + 'if(!cursor.root.contains(cursor.currentNode))cursor.currentNode=cursor.root;'
+  + 'var el=cursor.currentNode;while(el){'
+  + 'if(el.matches(selector)){enroll(el,isGeneralEl(el));el=nextBranch(cursor);}'
+  + 'else if(el.matches(skipBranch))el=nextBranch(cursor);'
+  + 'else el=cursor.firstChild()||nextBranch(cursor);'
+  + 'if(el&&now()-budgetStart>=BUDGET){queue.push(cursor);return;}}}'
   // 入口处再挡一次浮层子树（P0-3）：observer 已经过滤，这里兜住 fullScan / 未来
   // 新增调用路径，保证任何扫描都不会走进 popover / dialog / composer。
   // 侧栏同理：扫描入口直接返回，nav/aside 下的任何节点都不会被登记。
@@ -237,16 +246,9 @@ export const MEASURED_RENDER_JS: string = '(function(){'
   + 'if(root.matches(selector)){enroll(root,isGeneralEl(root));return;}'
   // 流式回复内部新增的段落不遍历；外层消息已由 ResizeObserver 跟踪。
   + 'if(root.parentElement&&root.parentElement.closest(selector))return;'
-  + 'if(root===d.documentElement||root===d.body||root.tagName==="MAIN"){'
-  + 'resumeScan(d.createNodeIterator(root,1));return;}'
-  // Keep the native selector fast path for ordinary mutation subtrees.
-  + 'var list=root.querySelectorAll(selector);'
-  + 'for(var i=0;i<list.length;i++){'
-  + 'enroll(list[i],isGeneralEl(list[i]));'
-  + 'if(now()-budgetStart>=BUDGET){'
-  + 'for(var j=i+1;j<list.length;j++)queue.push(list[j]);return;}}}'
+  + 'if(root.firstElementChild)resumeScan(d.createTreeWalker(root,1));}'
   + 'function forget(root){if(root.nodeType!==1||root.isConnected)return;'
-  + 'function drop(el){resize.unobserve(el);sizes.delete(el);'
+  + 'function drop(el){resize.unobserve(el);sizes.delete(el);resizePending.delete(el);'
   + 'el.removeAttribute(mark);el.removeAttribute("data-ohos-general");'
   + 'el.style.removeProperty("--ohos-block-size");}'
   + 'if(root.hasAttribute(mark))drop(root);'
@@ -303,14 +305,14 @@ export const MEASURED_RENDER_JS: string = '(function(){'
   + 'function flush(){scheduled=0;'
   // fullScan 也必须算作"有活要干"：队列超过上限时会清空并只留 fullScan 标记，
   // 若这里只看 queue/removed，全量扫描会被永久跳过。
-  + 'if(!queue.length&&!removed.length&&!resizePending.length&&!fullScan){budgetStart=0;return;}'
+  + 'if(!queue.length&&!removed.length&&!resizePending.size&&!fullScan){budgetStart=0;return;}'
   + 'var t=now();'
   + 'if(t<busyUntil||t<interactionUntil||window.__ohosInteractionAt&&t-window.__ohosInteractionAt<INTERACT_GATE){'
   + 'scheduled=1;setTimeout(function(){scheduled=0;schedule();},INTERACT_GATE);return;}'
   + 'budgetStart=t;'
-  + 'if(resizePending.length){var pendingResize=resizePending;resizePending=[];'
-  + 'for(var rp=0;rp<pendingResize.length;rp++){var pendingEl=pendingResize[rp];'
-  + 'if(pendingEl.isConnected){resize.unobserve(pendingEl);resize.observe(pendingEl);}}}'
+  + 'if(resizePending.size){var deferred=resizePending.entries();'
+  + 'while(resizePending.size){var item=deferred.next().value;resizePending.delete(item[0]);'
+  + 'applySize(item[0],item[1]);if(now()-budgetStart>=BUDGET){schedule();return;}}}'
   + 'if(removed.length){var gone=removed;removed=[];'
   + 'for(var r=0;r<gone.length;r++){forget(gone[r]);'
   + 'if(now()-budgetStart>=BUDGET){'
@@ -345,7 +347,8 @@ export const MEASURED_RENDER_JS: string = '(function(){'
   + 'if(tgt&&(tgt.isContentEditable||tgt.tagName==="TEXTAREA"||tgt.tagName==="INPUT"))continue;'
   // 侧栏子树整体忽略：既不排队新节点，也不对卸载节点做 forget()。
   // 侧栏里既没有消息、也不该有任何被登记的元素，任何处理都是纯浪费。
-  + 'if(tgt&&tgt.nodeType===1&&tgt.closest&&tgt.closest(SIDEBAR_SEL))continue;'
+  // 同一轮流式替换会同时移除旧段落、加入新段落，统一交给外层消息的尺寸监听。
+  + 'if(tgt&&tgt.nodeType===1&&tgt.closest&&(tgt.closest(selector)||tgt.closest(skipBranch)))continue;'
   + 'for(j=0;j<r.removedNodes.length;j++){var x=r.removedNodes[j];'
   + 'if(!x||x.nodeType!==1)continue;'
   // A closing portal cannot affect tracked content; never queue it.
@@ -357,17 +360,9 @@ export const MEASURED_RENDER_JS: string = '(function(){'
   + 'latest=latest.filter(function(el){return el.isConnected&&!x.contains(el);});'
   + 'syncLatest();fullScan=1;dirty=1;break;}}'
   + 'removed.push(x);}'
-  // Portal roots live on body; their mount is never a message row.
-  + 'if(tgt&&tgt.nodeType===1&&tgt.closest&&tgt.closest(OVERLAY_SEL))continue;'
-  // Streaming: every added token/paragraph is inside an already-enrolled message.
-  // One closest() per mutation record instead of one querySelectorAll per node.
-  + 'if(tgt&&tgt.nodeType===1&&tgt.closest&&tgt.closest(selector))continue;'
   + 'for(j=0;j<r.addedNodes.length;j++){var n=r.addedNodes[j];'
   + 'if(!n||n.nodeType!==1)continue;'
-  + 'if(n.matches&&n.matches(OVERLAY_SEL))continue;'
-  + 'if(n.closest&&n.closest(OVERLAY_SEL))continue;'
-  + 'if(n.matches&&n.matches(SIDEBAR_SEL))continue;'
-  + 'if(n.closest&&n.closest(SIDEBAR_SEL))continue;'
+  + 'if(n.matches(skipBranch))continue;'
   + 'queue.push(n);dirty=1;}}'
   + 'if(!dirty&&!removed.length)return;'
   + 'if(removed.length>1500){removed.length=0;}'
