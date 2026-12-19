@@ -1,4 +1,5 @@
 import { NATIVE_SIDEBAR_JS } from './WebSidebarData';
+import { WEB_CHAT_SESSION_JS } from './WebChatSession';
 
 const THREAD_URL: RegExp = /^https:\/\/(www\.)?chatgpt\.com(:443)?(\/g\/[^/?#]+)?(\/c\/[^/?#]+)?\/?(\?[^#]*)?$/i;
 
@@ -205,6 +206,7 @@ export const WEB_OVERLAY_NAVIGATION_JS: string = '(function(){'
   + 'b=b||sidebar();if(b){b.click();schedule();return true;}'
   + 'if(thread&&window.__ohosOpenHistory()){schedule();return true;}report();return false;};'
   + 'if(d.readyState==="loading")d.addEventListener("DOMContentLoaded",boot,{once:true});else boot();'
+  + WEB_CHAT_SESSION_JS
   + '})();';
 
 export function webBackScript(thread: boolean, keyboardVisible: boolean): string {

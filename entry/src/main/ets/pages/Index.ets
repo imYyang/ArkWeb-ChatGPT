@@ -23,6 +23,9 @@ import { HubTab } from '../ui/hub/ControlHubSheet';
 import { shouldShowUpdateBadge } from '../core/update/GitHubUpdateChecker';
 import { EdgeControlPill } from '../ui/shell/EdgeControlPill';
 import { ChatSidebar, chatDrawerWidth } from '../ui/shell/ChatSidebar';
+import { NativeChat } from '../ui/chat/NativeChat';
+import { ChatSession } from '../ui/chat/ChatSession';
+import { chatCommandScript } from '../component/WebChatSession';
 import { sidebarActionScript } from '../component/WebSidebarData';
 import { curves } from '@kit.ArkUI';
 import { animateAt120Hz, TOUCH_KIND_UP } from '../core/performance/FrameRateHelper';
@@ -453,6 +456,7 @@ class OhosBridge {
   onPullRefreshRequest: () => void = () => {};
   onWebOverlayChanged: (open: boolean) => void = (_open: boolean): void => {};
   onSidebarEvent: (payload: string) => void = () => {};
+  onChatEvent: (payload: string) => void = () => {};
   constructor(context: common.UIAbilityContext, controller: webview.WebviewController) {
     this.appContext = context;
     this.webController = controller;
@@ -516,6 +520,12 @@ class OhosBridge {
     }
     this.onSidebarEvent(payload);
     return true;
+  }
+
+  onNativeChat(payload: string): void {
+    if (this.active && this.isTrustedPage()) {
+      this.onChatEvent(payload);
+    }
   }
 
 }
@@ -664,6 +674,8 @@ struct WebComponent {
   // 仅供同步 onBackPress 判定，不参与 ArkUI 组件状态更新。
   private webOverlayOpen: boolean = false;
   @State private sidebarProgress: number = 0;
+  @State private nativeChatVisible: boolean = false;
+  @State private chatSession: ChatSession = new ChatSession();
   @State private sidebarPayload: string = '';
   private sidebarDragging: boolean = false;
   // Web 只订阅脚本版本。数组保持为普通字段，避免订阅整份 ui 快照。
@@ -1530,7 +1542,7 @@ struct WebComponent {
   private jsProxyConfig: JavaScriptProxy = {
     object: this.jsBridge,
     name: 'ohosBridge',
-    methodList: ['onWebTheme', 'onPullRefresh', 'onWebOverlayState', 'onChatSidebar'],
+    methodList: ['onWebTheme', 'onPullRefresh', 'onWebOverlayState', 'onChatSidebar', 'onNativeChat'],
     controller: this.controller,
     permission: buildChatGptBridgePermission()
   };
@@ -2163,6 +2175,8 @@ struct WebComponent {
   }
 
   private resetChatSidebar(): void {
+    this.nativeChatVisible = false;
+    this.chatSession = new ChatSession();
     this.sidebarDragging = false;
     this.sidebarProgress = 0;
     this.sidebarPayload = '';
@@ -2178,6 +2192,13 @@ struct WebComponent {
     if (id !== 'next') { this.animateChatSidebar(false); }
     this.controller.runJavaScript(sidebarActionScript(id)).catch((err: BusinessError) => {
       console.error('侧栏操作失败:', err.code);
+    });
+  }
+
+  private chatCommand(kind: string, value: string = ''): void {
+    if (kind === 'dismiss') { this.chatSession.menu = ''; }
+    this.controller.runJavaScript(chatCommandScript(kind, value)).catch((err: BusinessError) => {
+      console.error('网页会话操作失败:', err.code);
     });
   }
 
@@ -2236,6 +2257,16 @@ struct WebComponent {
     }
     if (this.showMenu) { this.hideMenu(); return true; }
     if (this.sidebarProgress > 0) { this.sidebarAction('close'); return true; }
+    if (this.nativeChatVisible) {
+      if ((AppStorage.get<number>('ime.heightPx') ?? 0) > 0) {
+        this.getUIContext().getFocusController().clearFocus();
+      } else if (this.chatSession.menu.length > 0) {
+        this.chatCommand('dismiss');
+      } else {
+        this.chatCommand('history');
+      }
+      return true;
+    }
     if (this.handleWebBack()) { return true; }
     if (this.webAttached) {
       try {
@@ -2335,6 +2366,12 @@ struct WebComponent {
       } else if (this.sidebarProgress > 0) {
         this.sidebarPayload = payload;
       }
+    };
+    this.jsBridge.onChatEvent = (payload: string): void => {
+      const type: string = this.chatSession.receive(payload);
+      if (type === 'thread') { this.nativeChatVisible = true; }
+      if (type === 'web') { this.nativeChatVisible = false; }
+      if (type === 'waiting') { this.showToast('发送按钮准备中，请稍后再发送'); }
     };
     // ===== Stage 3: bind the process-shared coordinator =====
     // EntryAbility.onCreate 已经启动引导；这里只绑 UIContext、订阅快照
@@ -2675,6 +2712,7 @@ struct WebComponent {
     this.jsBridge.active = false;
     this.jsBridge.onWebOverlayChanged = (_open: boolean): void => {};
     this.jsBridge.onSidebarEvent = () => {};
+    this.jsBridge.onChatEvent = () => {};
     this.resetChatSidebar();
     // 冷启动加速：销毁后绝不能再打开预连接 socket；迟到的 Blankless commit
     // 也必须在 generation 上失效（不需要清全局缓存——销毁不是隐私边界）。
@@ -3422,6 +3460,17 @@ struct WebComponent {
           this.popupController = undefined;
         }
       })
+
+      if (this.nativeChatVisible) {
+        NativeChat({
+          session: this.chatSession,
+          dark: this.webIsDark,
+          topInset: this.statusBarTopVp(),
+          bottomInset: this.bottomInsetVp(),
+          onCommand: (kind: string, value: string): void => { this.chatCommand(kind, value); },
+          onSettings: (): void => { this.hubTab = HubTab.SETTINGS; this.hubVisible = true; }
+        })
+      }
 
       // ===== 账号/代理浮窗（叠在 Web 之上，贴右边缘）=====
       // 与 ArkWeb-Muse 1:1：收起时是带状态环的 G1/G2 徽章，
