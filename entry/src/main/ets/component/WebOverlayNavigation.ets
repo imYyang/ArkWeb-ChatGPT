@@ -1,3 +1,63 @@
+const THREAD_URL: RegExp = /^https:\/\/(www\.)?chatgpt\.com(:443)?(\/g\/[^/?#]+)?(\/c\/[^/?#]+)?\/?(\?[^#]*)?$/i;
+
+/** 普通对话、自定义 GPT 与项目对话；设置等带片段的路由沿用网页历史。 */
+export function isChatThread(target: string): boolean {
+  return THREAD_URL.test(target);
+}
+
+// 网页收到的横滑直接驱动原站侧栏。系统接管的边缘手势由 onBackPress 处理。
+const SIDEBAR_SWIPE_JS: string =
+  'var mobile=matchMedia("(max-width:767px) and (pointer:coarse)"),'
+  + 'reduce=matchMedia("(prefers-reduced-motion:reduce)"),threadUrl=' + THREAD_URL.toString() + ';'
+  + 'var drawerSel="#stage-slideover-sidebar,#sidebar,aside",swipe=null;'
+  + 'function drawerFor(button){var id=button.getAttribute("aria-controls");'
+  + 'return (id&&d.getElementById(id))||d.getElementById("stage-slideover-sidebar")||'
+  + 'button.closest(drawerSel)||d.getElementById("sidebar")||d.querySelector("aside nav")?.closest("aside")||'
+  + 'd.querySelector("dialog[open] nav,[role=dialog] nav")||button.closest("nav");}'
+  + 'function slideAt(progress){return {transform:"translate3d("+((progress-1)*100)+"%,0,0)",translate:"none"};}'
+  + 'function settle(panel,from,to){panel.animate([slideAt(from),slideAt(to)],'
+  + '{duration:120+100*Math.abs(to-from),easing:"cubic-bezier(.2,.8,.2,1)"});}'
+  + 'function openDrawer(button){button.click();if(!mobile.matches||reduce.matches)return;'
+  + 'requestAnimationFrame(function(){var panel=drawerFor(button);'
+  + 'if(panel&&!panel.getAnimations().length)settle(panel,0,1);});}'
+  + 'function beginSwipe(e){if(e.touches.length!==1){endSwipe(true);return;}'
+  + 'var t=e.touches[0];if(!mobile.matches||(!last&&t.clientX>48))return;'
+  + 'var n=e.target;if(!threadUrl.test(location.href)||!n.closest||'
+  + 'n.closest("pre,code,table,.katex,button,textarea,input,[contenteditable],[role=menu],[role=listbox]"))return;'
+  + 'var closing=!!n.closest(drawerSel+",nav");'
+  + 'if(closing!==!!last)return;'
+  + 'if(!closing&&(t.clientX>48||!n.closest("main")||n.closest("a,[role=dialog]")))return;'
+  + 'swipe={x:t.clientX,y:t.clientY,closing:closing,dx:0,button:null,motion:null,width:0};}'
+  // 仅在确认横滑后读取一次宽度，拖动期只更新动画时间。
+  + 'function attachDrawer(s){if(s!==swipe||reduce.matches)return;'
+  + 'var panel=drawerFor(s.button);if(!panel)return;'
+  + 's.width=panel.offsetWidth;if(!s.width)return;'
+  + 's.motion=panel.animate([slideAt(0),slideAt(1)],{duration:220,fill:"both"});'
+  + 's.motion.pause();seekDrawer(s);}'
+  + 'function seekDrawer(s){var progress=(s.closing?1:0)+s.dx/s.width;'
+  + 's.motion.currentTime=220*Math.max(0,Math.min(1,progress));}'
+  + 'function moveSwipe(e){var s=swipe;if(!s)return;var t=e.touches[0];'
+  + 's.dx=t.clientX-s.x;if(!s.button){var dy=Math.abs(t.clientY-s.y);'
+  + 'if(Math.max(dy,Math.abs(s.dx))<12)return;'
+  + 'if((s.closing?-s.dx:s.dx)<=dy*1.5||popover()||composer()){swipe=null;return;}'
+  + 's.button=s.closing?sidebar():opener();if(!s.button){swipe=null;return;}'
+  + 'if(!s.closing&&!reduce.matches)s.button.click();'
+  + 'requestAnimationFrame(function(){attachDrawer(s);});}'
+  + 'else if(s.motion)seekDrawer(s);}'
+  + 'function endSwipe(cancel){var s=swipe;swipe=null;if(!s||!s.button)return;'
+  + 'var commit=!cancel&&(s.closing?-s.dx:s.dx)>=Math.min(80,innerWidth*.2);'
+  + 'if(reduce.matches){if(commit)s.button.click();return;}'
+  + 'var close=s.closing?commit:!commit;'
+  + 'if(close){var b=s.closing?s.button:sidebar()||d.querySelector(closeSelector);'
+  + 'if(b)b.click();}'
+  + 'if(s.motion){var panel=s.motion.effect.target,from=s.motion.currentTime/220;'
+  + 's.motion.cancel();settle(panel,from,close?0:1);}schedule();}'
+  + 'var touchOptions={capture:true,passive:true};'
+  + 'd.addEventListener("touchstart",beginSwipe,touchOptions);'
+  + 'd.addEventListener("touchmove",moveSwipe,touchOptions);'
+  + 'd.addEventListener("touchend",function(){endSwipe(false);},touchOptions);'
+  + 'd.addEventListener("touchcancel",function(){endSwipe(true);},touchOptions);';
+
 /**
  * ChatGPT 真网页的附件菜单与移动侧栏先消费系统返回，避免直接退出应用。
  * 只上报浮层显隐变化；不将此标志放进 ArkUI @State，也不轮询长会话 DOM。
@@ -13,11 +73,6 @@
  *   · 按钮清理惰性执行（仅在批量扫描里裁剪断开按钮），属性观测增量挂载，
  *     不再每次变化都 disconnect 重挂全部祖先。
  */
-export function isChatThread(target: string): boolean {
-  // 普通对话、自定义 GPT 与项目对话；设置等带片段的路由沿用网页历史。
-  return /^https:\/\/(www\.)?chatgpt\.com(:443)?(\/g\/[^/?#]+)?(\/c\/[^/?#]+)?\/?(\?[^#]*)?$/i.test(target);
-}
-
 export const WEB_OVERLAY_NAVIGATION_JS: string = '(function(){'
   + 'if(window.top!==window||window.__ohosOverlayNavigation)return;window.__ohosOverlayNavigation=1;'
   + 'var d=document,buttons=[],last=null,reportTimer=0,reportAfter=0,active=null,popovers=[];'
@@ -175,14 +230,15 @@ export const WEB_OVERLAY_NAVIGATION_JS: string = '(function(){'
   // Tracked attributes/children and Popover toggle events cover state changes;
   // a document-wide click listener would force geometry reads after unrelated taps.
   + 'window.addEventListener("pageshow",schedule,{passive:true});window.addEventListener("resize",schedule,{passive:true});'
+  + SIDEBAR_SWIPE_JS
   + 'window.__ohosDismissWebOverlay=function(thread){var p=popover();'
   + 'if(p&&typeof p.hidePopover==="function"){p.hidePopover();schedule();return true;}'
   // A newly mounted drawer can already cover the header while its scan is deferred.
   + 'if(fullRescan)scanAll();else for(var i=0;i<pending.length;i++)add(pending[i]);'
   + 'var b=composer();'
   + 'if(!b&&thread&&dismissLayer()){schedule();return true;}'
-  + 'b=b||sidebar()||(thread&&opener());'
-  + 'if(b){b.click();schedule();return true;}report();return false;};'
+  + 'b=b||sidebar();if(b){b.click();schedule();return true;}'
+  + 'if(thread&&(b=opener())){openDrawer(b);schedule();return true;}report();return false;};'
   + 'if(d.readyState==="loading")d.addEventListener("DOMContentLoaded",boot,{once:true});else boot();'
   + '})();';
 
