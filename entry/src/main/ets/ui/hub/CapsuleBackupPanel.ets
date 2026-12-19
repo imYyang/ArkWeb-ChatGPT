@@ -7,6 +7,7 @@ import { ProxyUiColors } from '../proxy/ProxyUiModels';
 import { pasteboard } from '@kit.BasicServicesKit';
 import { common } from '@kit.AbilityKit';
 import lazy { AppCoordinator } from '../../app/AppCoordinator';
+import { IsolationAuditState } from '../../contracts/ProfileContracts';
 import { BackupAccountOption } from '../../core/backup/PortableAccounts';
 import { CapsuleApp } from '../../core/backup/CapsuleAppPolicy';
 import { PORTABLE_VERSION, validCapsulePassword } from '../../core/backup/PortableCapsule';
@@ -40,6 +41,7 @@ import {
   BUTTON_PRIMARY,
   BUTTON_COMPACT,
   CAPTION,
+  FONT_ICON,
   BUTTON_PRIMARY_HEIGHT,
   BUTTON_PRIMARY_RADIUS,
   BUTTON_COMPACT_HEIGHT,
@@ -54,6 +56,8 @@ import {
 @Component
 export struct CapsuleBackupPanel {
   @Prop isDark: boolean = false;
+  @Prop auditState: IsolationAuditState;
+  onOpenSelfTest: () => void = (): void => {};
   @BuilderParam additionalSettings: () => void = this.emptySettings;
 
   @State private busy: boolean = false;
@@ -655,9 +659,62 @@ export struct CapsuleBackupPanel {
     .borderRadius(CARD_RADIUS)
   }
 
+  private isolationHealthy(): boolean {
+    return this.auditState.cookieIsolated
+      && this.auditState.storageIsolated
+      && this.auditState.usMobileFingerprintActive
+      && this.auditState.webrtcUdpBlocked;
+  }
+
+  @Builder
+  private statusStrip() {
+    Row() {
+      Text(this.isolationHealthy() ? '✓' : '!')
+        .fontSize(FONT_ICON)
+        .fontWeight(WEIGHT_MEDIUM)
+        .fontColor(this.isolationHealthy() ? this.palette().success : this.palette().warning)
+
+      Text('独立会话 · 美区移动指纹 · 防泄漏')
+        .fontSize(CAPTION)
+        .fontWeight(WEIGHT_REGULAR)
+        .fontColor(this.palette().textSecondary)
+        .maxLines(1)
+        .textOverflow({ overflow: TextOverflow.Ellipsis })
+        .layoutWeight(1)
+        .margin({ left: SPACE_SM })
+
+      Text('自检 ›')
+        .fontSize(BUTTON_COMPACT)
+        .fontWeight(WEIGHT_MEDIUM)
+        .fontColor(this.isDark ? '#93C5FD' : this.palette().accent)
+        .maxLines(1)
+        .margin({ left: SPACE_SM })
+        .height(BUTTON_COMPACT_HEIGHT)
+        .borderRadius(BUTTON_COMPACT_RADIUS)
+        .padding(COMPACT_INSETS)
+        .textOverflow({ overflow: TextOverflow.Ellipsis })
+        .textAlign(TextAlign.Center)
+    }
+    .width('100%')
+    .height(BUTTON_COMPACT_HEIGHT)
+    .padding({ left: SPACE_MD, right: SPACE_MD })
+    .borderRadius(CONTROL_RADIUS)
+    .backgroundColor(this.palette().bgElevated)
+    .alignItems(VerticalAlign.Center)
+    .responseRegion({ x: 0, y: -6, width: '100%', height: 44 })
+    // Touch-down feedback precedes the self-test page navigation.
+    .clickEffect({ level: ClickEffectLevel.LIGHT, scale: 0.98 })
+    .onClick(() => {
+      this.onOpenSelfTest();
+    })
+    .accessibilityText('隔离防护状态，' + (this.isolationHealthy() ? '全部正常' : '存在异常')
+      + '，点击打开指纹自检')
+  }
+
   build() {
     Scroll(this.settingsScroller) {
       Column({ space: CARD_GAP }) {
+        this.statusStrip()
         if (this.formMode.length > 0) {
           Column() {
             this.transferForm()

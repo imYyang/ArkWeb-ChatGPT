@@ -1,11 +1,10 @@
 /**
  * AccountTabView.ets — 多开账号 tab body of the Control Hub (Phase 2C).
  *
- * Account actions, isolation status and profiles share one scrolling list.
+ * Account actions and profiles share one scrolling list.
  */
 import { curves } from '@kit.ArkUI';
 import {
-  IsolationAuditState,
   MobileUsFingerprint,
   MuseAccountProfile,
   ProfileSwitchProgress,
@@ -30,15 +29,12 @@ import {
   TITLE_SECTION,
   BODY,
   BUTTON_PRIMARY,
-  BUTTON_COMPACT,
   CAPTION,
   FONT_ICON,
   BUTTON_PRIMARY_HEIGHT,
   BUTTON_PRIMARY_RADIUS,
   BUTTON_COMPACT_HEIGHT,
-  BUTTON_COMPACT_RADIUS,
   PRIMARY_INSETS,
-  COMPACT_INSETS,
   WEIGHT_REGULAR,
   WEIGHT_MEDIUM,
   WEIGHT_SEMI
@@ -113,8 +109,6 @@ export struct AccountTabView {
   @Prop profiles: Array<MuseAccountProfile> = [];
   /** Currently active profile id. */
   @Prop activeProfileId: string = '';
-  /** Live isolation audit snapshot. */
-  @Prop auditState: IsolationAuditState = defaultAuditState();
   /** Live profile-switch progress (visible during switching stages). */
   @Prop switchProgress: ProfileSwitchProgress = defaultSwitchProgress();
   /** Current color mode. */
@@ -137,8 +131,6 @@ export struct AccountTabView {
   onClearSession: (profileId: string) => void = (profileId: string): void => {
   };
   onDeleteProfile: (profileId: string) => void = (profileId: string): void => {
-  };
-  onOpenSelfTest: () => void = (): void => {
   };
 
   @State private renamingProfileId: string = '';
@@ -313,8 +305,7 @@ export struct AccountTabView {
         return;
       }
       this.renameFocusTimer = -1;
-      // The rename bar is a ListItem right after the status strip (index 1),
-      // so index 0 reveals it at the top of the list viewport.
+      // Reveal the rename bar below the account actions.
       try {
         this.listScroller.scrollToIndex(0);
       } catch (err) {
@@ -408,14 +399,6 @@ export struct AccountTabView {
     return isSwitchStageActive(this.switchProgress.stage);
   }
 
-  /** True when every isolation guarantee currently holds. */
-  private isolationHealthy(): boolean {
-    return this.auditState.cookieIsolated
-      && this.auditState.storageIsolated
-      && this.auditState.usMobileFingerprintActive
-      && this.auditState.webrtcUdpBlocked;
-  }
-
   private listKeyFor(profile: MuseAccountProfile): string {
     // Every field a card paints participates in the key, including the
     // active flag and the theme, so a switch/rename/theme flip repaints the
@@ -491,57 +474,6 @@ export struct AccountTabView {
       this.setRenamingProfileId('');
       this.setRenameDraftText('');
     });
-  }
-
-  /**
-   * Slim isolation status strip — replaces the old multi-row shield
-   * card that ate half of the half-screen sheet. It stays a secondary
-   * 指纹自检 shortcut; the fixed bottom bar keeps the primary actions
-   * within thumb reach.
-   */
-  @Builder
-  private statusStrip() {
-    Row() {
-      Text(this.isolationHealthy() ? '✓' : '!')
-        .fontSize(FONT_ICON)
-        .fontWeight(WEIGHT_MEDIUM)
-        .fontColor(this.isolationHealthy() ? this.palette().success : this.palette().warning)
-
-      Text('独立会话 · 美区移动指纹 · 防泄漏')
-        .fontSize(CAPTION)
-        .fontWeight(WEIGHT_REGULAR)
-        .fontColor(this.palette().textSecondary)
-        .maxLines(1)
-        .textOverflow({ overflow: TextOverflow.Ellipsis })
-        .layoutWeight(1)
-        .margin({ left: SPACE_SM })
-
-      Text('自检 ›')
-        .fontSize(BUTTON_COMPACT)
-        .fontWeight(WEIGHT_MEDIUM)
-        .fontColor(this.linkAccent())
-        .maxLines(1)
-        .margin({ left: SPACE_SM })
-        .height(BUTTON_COMPACT_HEIGHT)
-        .borderRadius(BUTTON_COMPACT_RADIUS)
-        .padding(COMPACT_INSETS)
-        .textOverflow({ overflow: TextOverflow.Ellipsis })
-        .textAlign(TextAlign.Center)
-    }
-    .width('100%')
-    .height(BUTTON_COMPACT_HEIGHT)
-    .padding({ left: SPACE_MD, right: SPACE_MD })
-    .borderRadius(CONTROL_RADIUS)
-    .backgroundColor(this.palette().bgElevated)
-    .alignItems(VerticalAlign.Center)
-    .responseRegion({ x: 0, y: -6, width: '100%', height: 44 })
-    // Touch-down feedback precedes the self-test page navigation.
-    .clickEffect({ level: ClickEffectLevel.LIGHT, scale: 0.98 })
-    .onClick(() => {
-      this.onOpenSelfTest();
-    })
-    .accessibilityText('隔离防护状态，' + (this.isolationHealthy() ? '全部正常' : '存在异常')
-      + '，点击打开指纹自检')
   }
 
   @Builder
@@ -688,12 +620,6 @@ export struct AccountTabView {
         }
         .width('100%')
 
-        // --- Slim isolation status strip (carries the 自检 entry) ---
-        ListItem() {
-          this.statusStrip()
-        }
-        .width('100%')
-
         // --- Inline switch progress banner ---
         if (this.isSwitchInProgress()) {
           ListItem() {
@@ -775,20 +701,6 @@ export struct AccountTabView {
     .height('100%')
   }
 
-}
-
-/** Fallback audit state used only before the host supplies one. */
-function defaultAuditState(): IsolationAuditState {
-  const state: IsolationAuditState = {
-    cookieIsolated: false,
-    storageIsolated: false,
-    usMobileFingerprintActive: false,
-    webrtcUdpBlocked: false,
-    serviceWorkerDisabled: false,
-    activeProfileId: '',
-    activeFingerprintHash: ''
-  };
-  return state;
 }
 
 /** Fallback switch progress used only before the host supplies one. */

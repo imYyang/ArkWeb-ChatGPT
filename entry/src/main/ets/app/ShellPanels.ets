@@ -35,15 +35,13 @@ import { SubscriptionSheet } from '../ui/proxy/SubscriptionSheet';
 import { AppCoordinator, AppUiSnapshot, buildDefaultAppUiSnapshot } from './AppCoordinator';
 import { isOAuthPopupTarget } from './CoordinatorHelpers';
 
-/** Account tab host: profile list, isolation audit, switch progress. */
+/** Account tab host: profile list and switch progress. */
 @Component
 export struct AccountTabHost {
   @Prop ui: AppUiSnapshot = buildDefaultAppUiSnapshot();
   @Prop isDark: boolean = false;
   coordinator: AppCoordinator | null = null;
   onEditFingerprint: (profileId: string) => void = (profileId: string): void => {
-  };
-  onOpenSelfTest: () => void = (): void => {
   };
   onCloseHub: () => void = (): void => {
   };
@@ -52,7 +50,6 @@ export struct AccountTabHost {
     AccountTabView({
       profiles: this.ui.profiles,
       activeProfileId: this.ui.activeProfile.id,
-      auditState: this.ui.auditState,
       switchProgress: this.ui.switchProgress,
       isDark: this.isDark,
       onSwitchProfile: (profileId: string): void => {
@@ -79,8 +76,7 @@ export struct AccountTabHost {
       },
       onDeleteProfile: (profileId: string): void => {
         this.coordinator?.deleteProfile(profileId);
-      },
-      onOpenSelfTest: (): void => { this.onOpenSelfTest(); }
+      }
     })
   }
 }
@@ -363,9 +359,6 @@ export struct ControlHubModalHost {
       onEditFingerprint: (profileId: string): void => {
         this.onEditFingerprint(profileId);
       },
-      onOpenSelfTest: (): void => {
-        this.onNavCommand(WebNavCommand.OPEN_FP_TEST);
-      },
       onCloseHub: (): void => {
         this.onClose();
       }
@@ -395,7 +388,13 @@ export struct ControlHubModalHost {
 
   @Builder
   private renderSettingsTab() {
-    CapsuleBackupPanel({ isDark: this.isDark })
+    CapsuleBackupPanel({
+      isDark: this.isDark,
+      auditState: this.ui.auditState,
+      onOpenSelfTest: (): void => {
+        this.onNavCommand(WebNavCommand.OPEN_FP_TEST);
+      }
+    })
   }
 
   build() {
