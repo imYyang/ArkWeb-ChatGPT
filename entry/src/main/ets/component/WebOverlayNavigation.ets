@@ -13,13 +13,19 @@
  *   · 按钮清理惰性执行（仅在批量扫描里裁剪断开按钮），属性观测增量挂载，
  *     不再每次变化都 disconnect 重挂全部祖先。
  */
+export function isChatThread(target: string): boolean {
+  // 普通对话、自定义 GPT 与项目对话；设置等带片段的路由沿用网页历史。
+  return /^https:\/\/(www\.)?chatgpt\.com(:443)?(\/g\/[^/?#]+)?(\/c\/[^/?#]+)?\/?(\?[^#]*)?$/i.test(target);
+}
+
 export const WEB_OVERLAY_NAVIGATION_JS: string = '(function(){'
   + 'if(window.top!==window||window.__ohosOverlayNavigation)return;window.__ohosOverlayNavigation=1;'
   + 'var d=document,buttons=[],last=null,reportTimer=0,reportAfter=0,active=null,popovers=[];'
   // 登录态在同一按钮上切换显示/隐藏标签；移动面板还会遮住网页顶部的重复按钮。
-  + 'var closeSelector=' + JSON.stringify('button[aria-label="关闭边栏"],button[aria-label="Close sidebar" i],button[aria-label="隐藏侧边栏"],button[aria-label="Hide sidebar" i]') + ';'
+  + 'var closeSelector=' + JSON.stringify('button[aria-label="关闭边栏"],button[aria-label="关闭侧边栏"],button[aria-label="Close sidebar" i],button[aria-label="隐藏侧边栏"],button[aria-label="Hide sidebar" i],button[data-testid="close-sidebar-button"]') + ';'
+  + 'var openSelector=' + JSON.stringify('button[aria-label="显示侧边栏"],button[aria-label="Show sidebar" i],button[aria-label="打开边栏"],button[aria-label="打开侧边栏"],button[aria-label="Open sidebar" i],button[data-testid="open-sidebar-button"]') + ';'
   + 'var composerSelector=' + JSON.stringify('button[data-composer-navigation-target="add-context"]') + ';'
-  + 'var selector=closeSelector+","+composerSelector+","+' + JSON.stringify('button[aria-label="显示侧边栏"],button[aria-label="Show sidebar" i],button[aria-label="打开边栏"],button[aria-label="Open sidebar" i]') + ';'
+  + 'var selector=closeSelector+","+composerSelector+","+openSelector;'
   + 'var EDITABLE_SEL=' + JSON.stringify('input,textarea,[contenteditable]:not([contenteditable=false])') + ';'
   + 'var SKIP_SEL=' + JSON.stringify('article,[data-message-id],[data-chatgpt-search-unit-key]') + ';'
   + 'var ATTR_OPTS={attributes:true,attributeFilter:["class","style","hidden","aria-hidden","aria-label","aria-expanded","data-state"]};'
@@ -54,11 +60,23 @@ export const WEB_OVERLAY_NAVIGATION_JS: string = '(function(){'
   + 'try{if(n.matches(":popover-open"))return n;}catch(e){return null;}}return null;}'
   // 登录态附件使用普通 DOM 菜单，精确跟踪原入口的展开状态并由原站切换关闭。
   + 'function composerOpen(n){return n.matches(composerSelector)&&(n.getAttribute("aria-expanded")==="true"||n.getAttribute("data-state")==="open");}'
-  + 'function sidebarOpen(n){return n.matches(closeSelector)&&n.getAttribute("aria-expanded")!=="false";}'
+  + 'function sidebarOpen(n){var expanded=n.getAttribute("aria-expanded");'
+  + 'return n.matches(closeSelector)?expanded!=="false":expanded==="true"&&n.matches(openSelector);}'
   + 'function composer(){for(var i=0;i<buttons.length;i++){var n=buttons[i];'
   + 'if(composerOpen(n)&&exposed(n))return n;}return null;}'
   + 'function sidebar(){for(var i=0;i<buttons.length;i++){var n=buttons[i];'
   + 'if(sidebarOpen(n)&&exposed(n))return n;}return null;}'
+  + 'function opener(){for(var i=0;i<buttons.length;i++){var n=buttons[i];'
+  + 'if(n.matches(openSelector)&&exposed(n))return n;}return null;}'
+  // 图片预览和普通菜单由网页自身的关闭控件或 Escape 处理。
+  + 'function dismissLayer(){var layers=d.querySelectorAll("dialog[open],[role=dialog],[role=menu],[role=listbox]");'
+  + 'for(var i=layers.length-1;i>=0;i--){var layer=layers[i];'
+  + 'if(!available(layer)||layer.getAttribute("data-state")==="closed"||!layer.getClientRects().length)continue;'
+  + 'var close=layer.querySelector(closeSelector)||layer.querySelector(' + JSON.stringify('button[aria-label="关闭"],button[aria-label="Close" i],button[data-testid="close-button"]') + ');'
+  + 'if(close&&exposed(close))close.click();'
+  + 'else if(layer.tagName==="DIALOG")layer.close();'
+  + 'else layer.dispatchEvent(new KeyboardEvent("keydown",{key:"Escape",code:"Escape",bubbles:true,cancelable:true}));'
+  + 'return true;}return false;}'
   + 'function publish(n){active=n;var open=!!active;'
   + 'if(last===open)return;try{if(window.ohosBridge&&window.ohosBridge.onWebOverlayState){'
   + 'window.ohosBridge.onWebOverlayState(open);last=open;}}catch(e){}}'
@@ -157,13 +175,20 @@ export const WEB_OVERLAY_NAVIGATION_JS: string = '(function(){'
   // Tracked attributes/children and Popover toggle events cover state changes;
   // a document-wide click listener would force geometry reads after unrelated taps.
   + 'window.addEventListener("pageshow",schedule,{passive:true});window.addEventListener("resize",schedule,{passive:true});'
-  + 'window.__ohosDismissWebOverlay=function(){var p=popover();'
-  + 'if(p&&typeof p.hidePopover==="function"){p.hidePopover();report();return true;}'
+  + 'window.__ohosDismissWebOverlay=function(thread){var p=popover();'
+  + 'if(p&&typeof p.hidePopover==="function"){p.hidePopover();schedule();return true;}'
   // A newly mounted drawer can already cover the header while its scan is deferred.
   + 'if(fullRescan)scanAll();else for(var i=0;i<pending.length;i++)add(pending[i]);'
-  + 'var b=composer()||sidebar();if(b){b.click();report();schedule();return true;}report();return false;};'
+  + 'var b=composer();'
+  + 'if(!b&&thread&&dismissLayer()){schedule();return true;}'
+  + 'b=b||sidebar()||(thread&&opener());'
+  + 'if(b){b.click();schedule();return true;}report();return false;};'
   + 'if(d.readyState==="loading")d.addEventListener("DOMContentLoaded",boot,{once:true});else boot();'
   + '})();';
 
-export const DISMISS_WEB_OVERLAY_JS: string =
-  'Boolean(window.__ohosDismissWebOverlay&&window.__ohosDismissWebOverlay())';
+export function webBackScript(thread: boolean, keyboardVisible: boolean): string {
+  if (keyboardVisible) {
+    return 'document.activeElement.blur();true';
+  }
+  return 'Boolean(window.__ohosDismissWebOverlay&&window.__ohosDismissWebOverlay(' + String(thread) + '))';
+}

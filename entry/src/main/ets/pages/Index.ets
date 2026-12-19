@@ -34,7 +34,7 @@ import { RADIUS_CARD } from '../component/DesignTokens';
 import { CHAT_INPUT_FOCUS_JS, HOVER_FIX_JS, PULL_REFRESH_JS } from '../component/WebInteractionScripts';
 import { PASSIVE_ROOT_LISTENERS_JS, MEASURED_RENDER_JS, SCROLL_PERF_JS, SIDEBAR_SCROLL_CSS, HAS_INVALIDATION_GUARD_JS } from '../component/WebPerformanceScripts';
 import { SVG_EVENODD_FIX_JS } from '../component/WebRenderingFixes';
-import { WEB_OVERLAY_NAVIGATION_JS, DISMISS_WEB_OVERLAY_JS } from '../component/WebOverlayNavigation';
+import { WEB_OVERLAY_NAVIGATION_JS, isChatThread, webBackScript } from '../component/WebOverlayNavigation';
 import { canonicalHandoffUrl, isHttpOrHttpsUrl, mayBeExternalScheme } from '../component/WebNavigationHelpers';
 import { WebContextMenuState, WebContextMenuType, classifyWebContextMenu } from '../component/WebContextMenuState';
 // 120Hz 交互窗口：onTouch 采样驱动的 displaySync 泵（零 onScroll IPC）。
@@ -2116,12 +2116,18 @@ struct WebComponent {
     })
   }
 
-  private dismissWebOverlay(): boolean {
-    if (!this.webOverlayOpen || !this.webAttached || this.pageDisposed) {
+  private handleWebBack(): boolean {
+    if (!this.webAttached || this.pageDisposed) {
       return false;
     }
+    // SPA 通过前端路由切换对话，返回时以当前文档地址为准。
+    const thread: boolean = isChatThread(this.currentUrlSafe());
+    if (!thread && !this.webOverlayOpen) {
+      return false;
+    }
+    const keyboardVisible: boolean = (AppStorage.get<number>('ime.heightPx') ?? 0) > 0;
     try {
-      this.controller.runJavaScript(DISMISS_WEB_OVERLAY_JS, (err: BusinessError, result: string): void => {
+      this.controller.runJavaScript(webBackScript(thread, keyboardVisible), (err: BusinessError, result: string): void => {
         if (err || result === 'false') {
           this.webOverlayOpen = false;
         }
@@ -2129,7 +2135,7 @@ struct WebComponent {
       return true;
     } catch (err) {
       this.webOverlayOpen = false;
-      return false;
+      return thread;
     }
   }
 
@@ -2164,7 +2170,7 @@ struct WebComponent {
       return true;
     }
     if (this.showMenu) { this.hideMenu(); return true; }
-    if (this.dismissWebOverlay()) { return true; }
+    if (this.handleWebBack()) { return true; }
     if (this.webAttached) {
       try {
         if (this.controller.accessStep(-1)) {
