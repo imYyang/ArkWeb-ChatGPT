@@ -65,7 +65,14 @@ export class ChatFeed implements IDataSource {
   }
 
   replace(rows: BlockContent[]): void {
-    this.blocks = rows.map((item: BlockContent): ChatBlock => new ChatBlock(item));
+    const previous: Map<string, ChatBlock> = new Map<string, ChatBlock>();
+    for (const block of this.blocks) { previous.set(block.content.key, block); }
+    this.blocks = rows.map((item: BlockContent): ChatBlock => {
+      const existing = previous.get(item.key);
+      if (existing === undefined) { return new ChatBlock(item); }
+      existing.content = item;
+      return existing;
+    });
     this.listeners.forEach((listener: DataChangeListener) => listener.onDataReloaded());
   }
 
