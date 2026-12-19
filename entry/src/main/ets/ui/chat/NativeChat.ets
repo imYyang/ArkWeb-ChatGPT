@@ -2,10 +2,14 @@ import { curves } from '@kit.ArkUI';
 import { animateAt120Hz } from '../../core/performance/FrameRateHelper';
 import { ChatBlock, ChatChoice, ChatSession } from './ChatSession';
 import { ChatBody } from './ChatBody';
+import { chatDrawerWidth } from '../shell/ChatSidebar';
 
 @Component
 export struct NativeChat {
   @ObjectLink session: ChatSession;
+  @Link drawerProgress: number;
+  @Prop screenWidth: number = 0;
+  private draggingHistory: boolean = false;
   @Prop dark: boolean = false;
   @Prop topInset: number = 0;
   @Prop bottomInset: number = 0;
@@ -58,6 +62,18 @@ export struct NativeChat {
       this.input.stopEditing();
     }
     this.onCommand(kind, value);
+  }
+
+  private finishHistory(commit: boolean): void {
+    if (!this.draggingHistory) { return; }
+    this.draggingHistory = false;
+    if (commit) {
+      this.command('history');
+    } else {
+      animateAt120Hz(this.getUIContext(), 170, curves.cubicBezierCurve(0.2, 0.8, 0.2, 1), () => {
+        this.drawerProgress = 0;
+      });
+    }
   }
 
   @Builder
@@ -141,10 +157,20 @@ export struct NativeChat {
       }
     }
     .layoutWeight(1).width('100%')
-    .parallelGesture(PanGesture({ direction: PanDirection.Right, distance: 50 })
+    .parallelGesture(PanGesture({ direction: PanDirection.Right, distance: 10 })
+      .onActionStart((e: GestureEvent) => {
+        this.draggingHistory = this.session.history && e.fingerList[0].localX - e.offsetX <= 48 &&
+          e.offsetX > Math.abs(e.offsetY) * 1.5;
+      })
+      .onActionUpdate((e: GestureEvent) => {
+        if (this.draggingHistory) {
+          this.drawerProgress = Math.max(0, Math.min(1, e.offsetX / chatDrawerWidth(this.screenWidth)));
+        }
+      })
       .onActionEnd((e: GestureEvent) => {
-        if (this.session.history && e.offsetX > Math.abs(e.offsetY) * 1.5) { this.command('history'); }
-      }))
+        this.finishHistory(this.drawerProgress >= 0.25 || e.velocityX > 600);
+      })
+      .onActionCancel(() => this.finishHistory(false)))
   }
 
   @Builder

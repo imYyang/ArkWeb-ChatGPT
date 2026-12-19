@@ -2197,8 +2197,9 @@ struct WebComponent {
 
   private chatCommand(kind: string, value: string = ''): void {
     if (kind === 'dismiss') { this.chatSession.menu = ''; }
-    this.controller.runJavaScript(chatCommandScript(kind, value)).catch((err: BusinessError) => {
-      console.error('网页会话操作失败:', err.code);
+    this.controller.runJavaScript(chatCommandScript(kind, value), (err: BusinessError, result: string): void => {
+      if (kind === 'history' && (err || result === 'false')) { this.animateChatSidebar(false); }
+      if (err) { console.error('网页会话操作失败:', err.code); }
     });
   }
 
@@ -3464,6 +3465,8 @@ struct WebComponent {
       if (this.nativeChatVisible) {
         NativeChat({
           session: this.chatSession,
+          drawerProgress: $sidebarProgress,
+          screenWidth: this.screenWidthVp(),
           dark: this.webIsDark,
           topInset: this.statusBarTopVp(),
           bottomInset: this.bottomInsetVp(),
