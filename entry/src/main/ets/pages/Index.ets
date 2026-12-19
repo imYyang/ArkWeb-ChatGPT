@@ -22,6 +22,10 @@ import { ControlHubModalHost, FingerprintSheetHost, SubscriptionSheetHost } from
 import { HubTab } from '../ui/hub/ControlHubSheet';
 import { shouldShowUpdateBadge } from '../core/update/GitHubUpdateChecker';
 import { EdgeControlPill } from '../ui/shell/EdgeControlPill';
+import { ChatSidebar, chatDrawerWidth } from '../ui/shell/ChatSidebar';
+import { sidebarActionScript } from '../component/WebSidebarData';
+import { curves } from '@kit.ArkUI';
+import { animateAt120Hz, TOUCH_KIND_UP } from '../core/performance/FrameRateHelper';
 import { MuseAccountProfile } from '../contracts/ProfileContracts';
 import { ProxyRuntimeState } from '../contracts/ProxyContracts';
 import { WebLoadState, WebNavCommand } from '../contracts/WebContracts';
@@ -448,6 +452,7 @@ class OhosBridge {
    */
   onPullRefreshRequest: () => void = () => {};
   onWebOverlayChanged: (open: boolean) => void = (_open: boolean): void => {};
+  onSidebarEvent: (payload: string) => void = () => {};
   constructor(context: common.UIAbilityContext, controller: webview.WebviewController) {
     this.appContext = context;
     this.webController = controller;
@@ -503,6 +508,14 @@ class OhosBridge {
       return;
     }
     this.onWebOverlayChanged(open);
+  }
+
+  onChatSidebar(payload: string): boolean {
+    if (!this.active || !isChatThread(this.webController.getUrl())) {
+      return false;
+    }
+    this.onSidebarEvent(payload);
+    return true;
   }
 
 }
@@ -650,6 +663,9 @@ struct WebComponent {
   private pageDisposed: boolean = false;
   // 仅供同步 onBackPress 判定，不参与 ArkUI 组件状态更新。
   private webOverlayOpen: boolean = false;
+  @State private sidebarProgress: number = 0;
+  @State private sidebarPayload: string = '';
+  private sidebarDragging: boolean = false;
   // Web 只订阅脚本版本。数组保持为普通字段，避免订阅整份 ui 快照。
   @State private webScriptsRevision: number = 0;
   private renderedScriptsRevision: number = 0;
@@ -1280,6 +1296,7 @@ struct WebComponent {
     }
     this.popupController = undefined;
     this.webOverlayOpen = false;
+    this.resetChatSidebar();
     this.hideMenu();
     if (!this.webAttached || this.pageDisposed || this.benchMode) {
       return;
@@ -1513,7 +1530,7 @@ struct WebComponent {
   private jsProxyConfig: JavaScriptProxy = {
     object: this.jsBridge,
     name: 'ohosBridge',
-    methodList: ['onWebTheme', 'onPullRefresh', 'onWebOverlayState'],
+    methodList: ['onWebTheme', 'onPullRefresh', 'onWebOverlayState', 'onChatSidebar'],
     controller: this.controller,
     permission: buildChatGptBridgePermission()
   };
@@ -2145,6 +2162,25 @@ struct WebComponent {
     })
   }
 
+  private resetChatSidebar(): void {
+    this.sidebarDragging = false;
+    this.sidebarProgress = 0;
+    this.sidebarPayload = '';
+  }
+
+  private animateChatSidebar(open: boolean): void {
+    animateAt120Hz(this.getUIContext(), open ? 230 : 185, curves.cubicBezierCurve(0.2, 0.8, 0.2, 1), () => {
+      this.sidebarProgress = open ? 1 : 0;
+    });
+  }
+
+  private sidebarAction(id: string): void {
+    if (id !== 'next') { this.animateChatSidebar(false); }
+    this.controller.runJavaScript(sidebarActionScript(id)).catch((err: BusinessError) => {
+      console.error('侧栏操作失败:', err.code);
+    });
+  }
+
   private handleWebBack(): boolean {
     if (!this.webAttached || this.pageDisposed) {
       return false;
@@ -2199,6 +2235,7 @@ struct WebComponent {
       return true;
     }
     if (this.showMenu) { this.hideMenu(); return true; }
+    if (this.sidebarProgress > 0) { this.sidebarAction('close'); return true; }
     if (this.handleWebBack()) { return true; }
     if (this.webAttached) {
       try {
@@ -2290,6 +2327,13 @@ struct WebComponent {
     this.jsBridge.onWebOverlayChanged = (open: boolean): void => {
       if (!this.pageDisposed && this.webAttached) {
         this.webOverlayOpen = open;
+      }
+    };
+    this.jsBridge.onSidebarEvent = (payload: string): void => {
+      if (payload === 'open') {
+        this.animateChatSidebar(true);
+      } else if (this.sidebarProgress > 0) {
+        this.sidebarPayload = payload;
       }
     };
     // ===== Stage 3: bind the process-shared coordinator =====
@@ -2582,12 +2626,30 @@ struct WebComponent {
           return;
         }
         this.frameBoostGestureActive = true;
+        this.sidebarDragging = event.touches.length === 1 && this.lastTouchDownXvp <= 36 &&
+          this.screenWidthVp() < 768 && t.x - this.lastTouchDownXvp > deltaY * 1.5 &&
+          !this.webOverlayOpen && isChatThread(this.currentUrlSafe());
+      }
+      if (this.sidebarDragging && event.touches.length === 1) {
+        const distance: number = event.touches[0].x - this.lastTouchDownXvp;
+        this.sidebarProgress = Math.max(0, Math.min(1, distance / chatDrawerWidth(this.screenWidthVp())));
       }
       this.armFrameRateBoost(kind);
       return;
     }
     if (isFrameBoostReleaseTouch(kind) && this.frameBoostGestureActive) {
       this.frameBoostGestureActive = false;
+      if (this.sidebarDragging) {
+        this.sidebarDragging = false;
+        if (kind === TOUCH_KIND_UP && this.sidebarProgress >= 0.25) {
+          this.controller.runJavaScript('Boolean(window.__ohosOpenHistory && window.__ohosOpenHistory())',
+            (err: BusinessError, result: string): void => {
+              if (err || result === 'false') { this.animateChatSidebar(false); }
+            });
+        } else {
+          this.animateChatSidebar(false);
+        }
+      }
       this.armFrameRateBoost(kind);
     }
   }
@@ -2599,7 +2661,7 @@ struct WebComponent {
    * 被改掉了；真正需要 ArkUI 手势让路的只有 dnd-kit 侧栏。
    */
   private isSidebarGesture(): boolean {
-    return this.lastTouchDownXvp >= 0 && this.lastTouchDownXvp <= this.sidebarMaxVp;
+    return this.webOverlayOpen && this.lastTouchDownXvp >= 0 && this.lastTouchDownXvp <= this.sidebarMaxVp;
   }
 
   aboutToDisappear(): void {
@@ -2612,6 +2674,8 @@ struct WebComponent {
     this.webOverlayOpen = false;
     this.jsBridge.active = false;
     this.jsBridge.onWebOverlayChanged = (_open: boolean): void => {};
+    this.jsBridge.onSidebarEvent = () => {};
+    this.resetChatSidebar();
     // 冷启动加速：销毁后绝不能再打开预连接 socket；迟到的 Blankless commit
     // 也必须在 generation 上失效（不需要清全局缓存——销毁不是隐私边界）。
     this.clearPostGatePrewarmTimer();
@@ -2847,6 +2911,7 @@ struct WebComponent {
             })
             .onPageBegin((event) => {
               this.webOverlayOpen = false;
+              this.resetChatSidebar();
               // about:blank（账号切换时由 coordinator 下发）不是会话文档：直接忽略。
               if (event.url === 'about:blank') {
                 this.jsBridge.onNavigation(event.url);
@@ -3409,6 +3474,16 @@ struct WebComponent {
           onOpenHub: (): void => { this.hubVisible = true; }
         })
       }
+
+      ChatSidebar({
+        progress: $sidebarProgress,
+        payload: this.sidebarPayload,
+        topInset: this.statusBarTopVp(),
+        bottomInset: this.bottomInsetVp(),
+        screenWidth: this.screenWidthVp(),
+        dark: this.webIsDark,
+        onAction: (id: string): void => { this.sidebarAction(id); }
+      })
 
       // 平板 / 2in1：Control Hub 停靠为右侧 380vp 面板（手机走下面的 bindSheet）。
       if (this.hubVisible && this.screenWidthVp() >= PHONE_BREAKPOINT_VP) {

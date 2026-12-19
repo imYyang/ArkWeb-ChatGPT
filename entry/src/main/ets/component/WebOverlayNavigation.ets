@@ -1,3 +1,5 @@
+import { NATIVE_SIDEBAR_JS } from './WebSidebarData';
+
 const THREAD_URL: RegExp = /^https:\/\/(www\.)?chatgpt\.com(:443)?(\/g\/[^/?#]+)?(\/c\/[^/?#]+)?\/?(\?[^#]*)?$/i;
 
 /** 普通对话、自定义 GPT 与项目对话；设置等带片段的路由沿用网页历史。 */
@@ -9,56 +11,6 @@ const CHAT_MOTION_CONTEXT_JS: string =
   'var mobile=matchMedia("(max-width:767px) and (pointer:coarse)"),'
   + 'reduce=matchMedia("(prefers-reduced-motion:reduce)"),threadUrl=' + THREAD_URL.toString() + ';';
 
-// 网页收到的横滑直接驱动原站侧栏。系统接管的边缘手势由 onBackPress 处理。
-const SIDEBAR_SWIPE_JS: string =
-  'var drawerSel="#stage-slideover-sidebar,#sidebar,aside",swipe=null;'
-  + 'function drawerFor(button){var id=button.getAttribute("aria-controls");'
-  + 'return (id&&d.getElementById(id))||d.getElementById("stage-slideover-sidebar")||'
-  + 'button.closest(drawerSel)||d.getElementById("sidebar")||d.querySelector("aside nav")?.closest("aside")||'
-  + 'd.querySelector("dialog[open] nav,[role=dialog] nav")||button.closest("nav");}'
-  + 'function slideAt(progress){return {transform:"translate3d("+((progress-1)*100)+"%,0,0)",translate:"none"};}'
-  + 'function settle(panel,from,to){panel.animate([slideAt(from),slideAt(to)],'
-  + '{duration:120+100*Math.abs(to-from),easing:"cubic-bezier(.2,.8,.2,1)"});}'
-  + 'function openDrawer(button){button.click();if(!mobile.matches||reduce.matches)return;'
-  + 'requestAnimationFrame(function(){var panel=drawerFor(button);'
-  + 'if(panel&&!panel.getAnimations().length)settle(panel,0,1);});}'
-  + 'function beginSwipe(e){if(e.touches.length!==1){endSwipe(true);return;}'
-  + 'var t=e.touches[0];if(!mobile.matches||(!last&&t.clientX>48))return;'
-  + 'var n=e.target;if(!threadUrl.test(location.href)||!n.closest||'
-  + 'n.closest("pre,code,table,.katex,button,textarea,input,[contenteditable],[role=menu],[role=listbox]"))return;'
-  + 'var closing=!!n.closest(drawerSel+",nav");'
-  + 'if(closing!==!!last)return;'
-  + 'if(!closing&&(t.clientX>48||!n.closest("main")||n.closest("a,[role=dialog]")))return;'
-  + 'swipe={x:t.clientX,y:t.clientY,closing:closing,dx:0,button:null,motion:null,width:0};}'
-  // 仅在确认横滑后读取一次宽度，拖动期只更新动画时间。
-  + 'function attachDrawer(s){if(s!==swipe||reduce.matches)return;'
-  + 'var panel=drawerFor(s.button);if(!panel)return;'
-  + 's.width=panel.offsetWidth;if(!s.width)return;'
-  + 's.motion=panel.animate([slideAt(0),slideAt(1)],{duration:220,fill:"both"});'
-  + 's.motion.pause();seekDrawer(s);}'
-  + 'function seekDrawer(s){var progress=(s.closing?1:0)+s.dx/s.width;'
-  + 's.motion.currentTime=220*Math.max(0,Math.min(1,progress));}'
-  + 'function moveSwipe(e){var s=swipe;if(!s)return;var t=e.touches[0];'
-  + 's.dx=t.clientX-s.x;if(!s.button){var dy=Math.abs(t.clientY-s.y);'
-  + 'if(Math.max(dy,Math.abs(s.dx))<12)return;'
-  + 'if((s.closing?-s.dx:s.dx)<=dy*1.5||popover()||composer()){swipe=null;return;}'
-  + 's.button=s.closing?sidebar():opener();if(!s.button){swipe=null;return;}'
-  + 'if(!s.closing&&!reduce.matches)s.button.click();'
-  + 'requestAnimationFrame(function(){attachDrawer(s);});}'
-  + 'else if(s.motion)seekDrawer(s);}'
-  + 'function endSwipe(cancel){var s=swipe;swipe=null;if(!s||!s.button)return;'
-  + 'var commit=!cancel&&(s.closing?-s.dx:s.dx)>=Math.min(80,innerWidth*.2);'
-  + 'if(reduce.matches){if(commit)s.button.click();return;}'
-  + 'var close=s.closing?commit:!commit;'
-  + 'if(close){var b=s.closing?s.button:sidebar()||d.querySelector(closeSelector);'
-  + 'if(b)b.click();}'
-  + 'if(s.motion){var panel=s.motion.effect.target,from=s.motion.currentTime/220;'
-  + 's.motion.cancel();settle(panel,from,close?0:1);}schedule();}'
-  + 'var touchOptions={capture:true,passive:true};'
-  + 'd.addEventListener("touchstart",beginSwipe,touchOptions);'
-  + 'd.addEventListener("touchmove",moveSwipe,touchOptions);'
-  + 'd.addEventListener("touchend",function(){endSwipe(false);},touchOptions);'
-  + 'd.addEventListener("touchcancel",function(){endSwipe(true);},touchOptions);';
 
 // 只响应对话切换；参数更新和发送首条消息时的地址替换保留当前画面。
 const THREAD_TRANSITION_JS: string =
@@ -242,7 +194,7 @@ export const WEB_OVERLAY_NAVIGATION_JS: string = '(function(){'
   // a document-wide click listener would force geometry reads after unrelated taps.
   + 'window.addEventListener("pageshow",schedule,{passive:true});window.addEventListener("resize",schedule,{passive:true});'
   + CHAT_MOTION_CONTEXT_JS
-  + SIDEBAR_SWIPE_JS
+  + NATIVE_SIDEBAR_JS
   + THREAD_TRANSITION_JS
   + 'window.__ohosDismissWebOverlay=function(thread){var p=popover();'
   + 'if(p&&typeof p.hidePopover==="function"){p.hidePopover();schedule();return true;}'
@@ -251,7 +203,7 @@ export const WEB_OVERLAY_NAVIGATION_JS: string = '(function(){'
   + 'var b=composer();'
   + 'if(!b&&thread&&dismissLayer()){schedule();return true;}'
   + 'b=b||sidebar();if(b){b.click();schedule();return true;}'
-  + 'if(thread&&(b=opener())){openDrawer(b);schedule();return true;}report();return false;};'
+  + 'if(thread&&window.__ohosOpenHistory()){schedule();return true;}report();return false;};'
   + 'if(d.readyState==="loading")d.addEventListener("DOMContentLoaded",boot,{once:true});else boot();'
   + '})();';
 
