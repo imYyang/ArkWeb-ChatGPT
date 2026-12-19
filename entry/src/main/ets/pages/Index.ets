@@ -614,7 +614,7 @@ struct WebComponent {
   /** Control Hub 半模态/侧栏是否可见（手机 <700vp 走 bindSheet）。 */
   // Only the mounted native hub reports its keyboard. Web typing never subscribes the root.
   @State private hubKeyboardHeight: number = 0;
-  private restingHubSize: SheetSize = SheetSize.MEDIUM;
+  private restingHubSize: SheetSize = SheetSize.LARGE;
   @State @Watch('onHubVisibleChanged') hubVisible: boolean = false;
   /** 控制中枢底部导航与主页面共享选中项。 */
   @State hubTab: HubTab = HubTab.ACCOUNTS;
@@ -761,7 +761,7 @@ struct WebComponent {
   }
 
   private hubSheetSize(): SheetSize {
-    if (!this.hubVisible) { return SheetSize.MEDIUM; }
+    if (!this.hubVisible) { return SheetSize.LARGE; }
     return this.hubKeyboardHeight > 0 && !this.fpVisible && !this.subVisible && !this.reportVisible
       ? SheetSize.LARGE : this.restingHubSize;
   }
@@ -784,7 +784,7 @@ struct WebComponent {
   /** Hub 打开/关闭：关闭期间 coordinator 跳过纯流量 tick 的 UI 发布。 */
   private onHubVisibleChanged(): void {
     if (!this.hubVisible) {
-      this.restingHubSize = SheetSize.MEDIUM;
+      this.restingHubSize = SheetSize.LARGE;
       if (this.hubKeyboardHeight !== 0) { this.hubKeyboardHeight = 0; }
     }
     this.coordinator.setHubVisible(this.hubVisible);
