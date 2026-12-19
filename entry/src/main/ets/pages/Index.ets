@@ -31,7 +31,7 @@ import { setProxyUiDark } from '../ui/proxy/ProxyUiModels';
 import { Palette, getPalette } from '../ui/theme/DesignTokens';
 import { DIALOG_MATERIAL, SHEET_MATERIAL } from '../ui/theme/Immersive';
 import { RADIUS_CARD } from '../component/DesignTokens';
-import { CHAT_INPUT_FOCUS_JS, HOVER_FIX_JS, PULL_REFRESH_JS } from '../component/WebInteractionScripts';
+import { CHAT_INPUT_FOCUS_JS, CHAT_MOTION_CSS, HOVER_FIX_JS, PULL_REFRESH_JS } from '../component/WebInteractionScripts';
 import { PASSIVE_ROOT_LISTENERS_JS, MEASURED_RENDER_JS, SCROLL_PERF_JS, SIDEBAR_SCROLL_CSS, HAS_INVALIDATION_GUARD_JS } from '../component/WebPerformanceScripts';
 import { SVG_EVENODD_FIX_JS } from '../component/WebRenderingFixes';
 import { WEB_OVERLAY_NAVIGATION_JS, isChatThread, webBackScript } from '../component/WebOverlayNavigation';
@@ -299,6 +299,7 @@ const DOC_END_SCRIPTS: Array<ScriptItem> = [
   { script: HIDE_DOWNLOAD_STYLE_JS, scriptRules: SCRIPT_RULES },
   // 2.5) 侧栏对话项触摸修正：去掉拖拽排序留下的 touch-action:none，恢复垂直滚动
   { script: SIDEBAR_TOUCH_JS, scriptRules: SCRIPT_RULES },
+  { script: buildStyleInjectJs('ohos-chat-motion', CHAT_MOTION_CSS), scriptRules: CHATGPT_PERF_RULES },
   // 2.6) 侧栏滚动链隔离：滚到边界时不再把整个页面一起拽动
   { script: buildStyleInjectJs('ohos-sidebar-scroll', SIDEBAR_SCROLL_CSS), scriptRules: SCRIPT_RULES },
   // 2.65) 长距离下拉刷新：只读触摸坐标，不拦截事件，不影响现有手势屏蔽

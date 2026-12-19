@@ -73,12 +73,25 @@ export const TOUCH_RESPONSE_CSS: string =
   + '[data-radix-collection-item],[data-testid*="composer"],'
   + 'input,textarea,select,summary,label,[tabindex]{'
   + 'touch-action:manipulation;-webkit-tap-highlight-color:transparent;}'
-  // 触摸端的 sticky :hover 不再做过渡动画（颜色瞬时切换，不会“粘住”一段动画）。
-  + '@media (hover:none){'
-  + 'a:hover,button:hover,[role="button"]:hover,[role="menuitem"]:hover,[aria-haspopup]:hover,'
-  + 'input:hover,textarea:hover,select:hover,summary:hover,[tabindex]:hover{'
-  + 'transition-duration:0s!important;transition-delay:0s!important;}}'
   + '@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto;}}';
+
+/** 移动端交互：使用独立的 scale / translate，保留站点的 transform 定位。 */
+export const CHAT_MOTION_CSS: string =
+  '@media (pointer:coarse) and (prefers-reduced-motion:no-preference){'
+  + '@keyframes ohos-pop{from{opacity:0;scale:.96;translate:0 5px}}'
+  + '@keyframes ohos-turn{from{opacity:.45;translate:0 8px}}'
+  + '@keyframes ohos-action{from{opacity:.4;scale:.82}}'
+  + ':where(button,[role=button],[role=menuitem],nav a){transition:scale 160ms cubic-bezier(.2,.8,.2,1)}'
+  + ':where(button,[role=button],[role=menuitem],nav a):active{scale:.96;transition-duration:70ms}'
+  + ':where([role=menu],[role=listbox],dialog[open],[role=dialog]):where(:not([data-state=closed])){'
+  + 'animation:ohos-pop 165ms cubic-bezier(.2,.8,.2,1)}'
+  + ':where([data-testid=send-button],[data-testid=stop-button]){'
+  + 'animation:ohos-action 170ms cubic-bezier(.2,.85,.3,1)}'
+  + ':where([data-type=unified-composer]){transition:scale 180ms ease-out}'
+  + ':where([data-type=unified-composer]):focus-within{scale:1.01}'
+  // 只让同组末尾的消息入场，历史记录和逐字更新的段落保持原位。
+  + 'main [data-turn]:last-of-type:not(:only-of-type){animation:ohos-turn 190ms cubic-bezier(.2,.8,.2,1)}'
+  + '}';
 
 /**
  * 长距离下拉刷新。
